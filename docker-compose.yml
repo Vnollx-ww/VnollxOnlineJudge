@@ -73,29 +73,6 @@ services:
     networks:
       - app-network
 
-  # ==================== AI 代理 (Python FastAPI) ====================
-  # 单机开发环境；生产环境建议国内/海外各部署一台，详见 docs/部署文档.md
-  ai-proxy:
-    build:
-      context: .
-      dockerfile: docker/ai-proxy.Dockerfile
-    image: vnollx/ai-proxy:latest
-    container_name: ai-proxy
-    ports:
-      - "8000:8000"
-    environment:
-      DB_HOST: ${MYSQL_HOST}
-      DB_PORT: ${MYSQL_PORT}
-      DB_USER: root
-      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      DB_NAME: ${MYSQL_DATABASE}
-    restart: unless-stopped
-    depends_on:
-      mysql-master:
-        condition: service_healthy
-    networks:
-      - app-network
-
   # ==================== MySQL ====================
   mysql-master:
     image: mysql:8.0

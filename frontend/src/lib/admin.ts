@@ -87,14 +87,6 @@ export const adminDictApi = {
   deleteData: <T = unknown>(id: string | number) => api.delete<T>(`/admin/dict/data/${id}`),
 };
 
-export const adminAiModelApi = {
-  list: <T = unknown>() => api.get<T>('/admin/ai-model/list'),
-  detail: <T = unknown>(id: string | number) => api.get<T>(`/admin/ai-model/${id}`),
-  conversations: <T = unknown>(id: string | number) => api.get<T>(`/admin/ai-model/${id}/conversations`),
-  delete: <T = unknown>(id: string | number) => api.delete<T>(`/admin/ai-model/${id}`),
-  save: <T = unknown>(payload: Record<string, unknown>) => api.post<T>('/admin/ai-model/save', payload),
-};
-
 export const adminNotificationApi = {
   send: <T = unknown>(payload: Record<string, unknown>) => api.post<T>('/admin/notification/send', payload),
   update: <T = unknown>(id: string | number, payload: Record<string, unknown>) => api.put<T>(`/admin/notification/update/${id}`, payload),

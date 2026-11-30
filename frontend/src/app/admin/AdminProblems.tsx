@@ -20,7 +20,6 @@ import {
   Upload as UploadIcon,
   Eye,
   Edit3,
-  Wand2,
   BookOpen,
 } from 'lucide-react';
 import { marked } from 'marked';
@@ -132,9 +131,6 @@ const AdminProblems: React.FC = () => {
     setCheckerFiles,
     checkerGuideVisible,
     setCheckerGuideVisible,
-    aiInput,
-    setAiInput,
-    aiParsing,
     examplesList,
     setExamplesList,
     deleteModalVisible,
@@ -146,7 +142,6 @@ const AdminProblems: React.FC = () => {
     handleDelete,
     updateProblemForm,
     handleSubmit,
-    handleAiParse,
     addTag,
     removeTag,
   } = useAdminProblems();
@@ -272,64 +267,6 @@ const AdminProblems: React.FC = () => {
             handleSubmit(problemForm);
           }}
         >
-          {/* 智能解析：全宽输入 + 底部操作，避免侧栏挤压 */}
-          <div className="mb-6">
-            <div
-              className="rounded-2xl p-4 space-y-3"
-              style={{
-                backgroundColor: 'var(--gemini-bg)',
-                border: '1px solid var(--gemini-border-light)',
-              }}
-            >
-              <div className="flex items-start gap-3">
-                <div
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                  style={{
-                    background: 'linear-gradient(135deg, color-mix(in srgb, var(--gemini-accent-strong) 22%, transparent), color-mix(in srgb, var(--gemini-accent) 12%, transparent))',
-                  }}
-                >
-                  <Wand2 className="h-[18px] w-[18px]" style={{ color: 'var(--gemini-accent-strong)' }} strokeWidth={2} />
-                </div>
-                <div className="min-w-0 flex-1 pt-0.5">
-                  <p className="text-sm font-semibold m-0 leading-snug" style={{ color: 'var(--gemini-text-primary)' }}>
-                    从 Markdown 填入题目
-                  </p>
-                  <p className="text-xs mt-1 mb-0 leading-relaxed" style={{ color: 'var(--gemini-text-tertiary)' }}>
-                    粘贴含标题、描述、输入输出说明与样例的文本；解析结果会写入下方表单（需已配置可用的 AI 接口）。
-                  </p>
-                </div>
-              </div>
-              <Input.TextArea
-                value={aiInput}
-                onChange={(e) => setAiInput(e.target.value)}
-                placeholder="在此粘贴题目全文…"
-                rows={5}
-                className="!rounded-xl"
-                style={{ resize: 'vertical' }}
-              />
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
-                <Button
-                  type="primary"
-                  size="middle"
-                  icon={aiParsing ? undefined : <Wand2 className="w-4 h-4" />}
-                  loading={aiParsing}
-                  disabled={!aiInput.trim()}
-                  onClick={handleAiParse}
-                  style={{
-                    backgroundColor: 'var(--gemini-accent)',
-                    color: 'var(--gemini-accent-text)',
-                    border: 'none',
-                    paddingLeft: 18,
-                    paddingRight: 18,
-                    height: 36,
-                  }}
-                >
-                  {aiParsing ? '正在解析…' : '解析并填入表单'}
-                </Button>
-              </div>
-            </div>
-          </div>
-
           <Field label="题目标题">
             <Input value={problemForm.title} onChange={(event) => updateProblemForm('title', event.target.value)} />
           </Field>

@@ -1,7 +1,6 @@
 export { authApi } from './auth';
 export { userApi } from './user';
 export { notificationApi } from './notification';
-export { aiApi } from './ai';
 export { problemApi, tagApi } from './problem';
 export { submissionApi } from './submission';
 export { dictApi } from './dict';
@@ -24,7 +23,6 @@ export {
   adminPracticeApi,
   adminCompetitionApi,
   adminDictApi,
-  adminAiModelApi,
   adminNotificationApi,
   adminAntiCheatApi,
 } from './admin';

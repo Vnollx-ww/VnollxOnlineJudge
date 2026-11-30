@@ -75,8 +75,6 @@ export const useAdminProblems = () => {
   const [testCaseFiles, setTestCaseFiles] = useState<File[]>([]);
   const [checkerFiles, setCheckerFiles] = useState<File[]>([]);
   const [checkerGuideVisible, setCheckerGuideVisible] = useState(false);
-  const [aiInput, setAiInput] = useState('');
-  const [aiParsing, setAiParsing] = useState(false);
   const [examplesList, setExamplesList] = useState<ProblemExampleItem[]>([{ input: '', output: '', sortOrder: 0 }]);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [problemToDelete, setProblemToDelete] = useState<Problem | null>(null);
@@ -228,94 +226,6 @@ export const useAdminProblems = () => {
     }
   };
 
-  const handleAiParse = async () => {
-    if (!aiInput.trim()) { toast.error('请先粘贴题目内容'); return; }
-    setAiParsing(true);
-    try {
-      const prompt = `请解析以下题目描述，提取信息并返回JSON格式（不要返回其他内容，只返回纯JSON）。
-
-要求：
-1. 若题目中有多组「样例」「示例」「输入/输出」等，请全部识别并填入 examples 数组。
-2. examples 为数组，每项为 { "input": "该组输入", "output": "该组输出" }，按出现顺序排列。
-
-JSON 格式：
-{
-  "title": "题目标题",
-  "description": "题目描述（保留原始markdown格式）",
-  "inputFormat": "输入格式说明",
-  "outputFormat": "输出格式说明",
-  "examples": [
-    { "input": "第一组输入内容", "output": "第一组输出内容" },
-    { "input": "第二组输入内容", "output": "第二组输出内容" }
-  ],
-  "hint": "提示信息（如数据范围等，可为空）",
-  "difficulty": "简单/中等/困难",
-  "tags": ["标签1", "标签2"]
-}
-
-题目内容：
-${aiInput}`;
-
-      const response = await fetch('/api/v1/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-        body: prompt,
-      });
-      if (!response.ok) throw new Error('AI服务请求失败');
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error('无法读取响应');
-      let fullText = '';
-      const decoder = new TextDecoder();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        fullText += decoder.decode(value, { stream: true });
-      }
-      const lines = fullText.split('\n');
-      let content = '';
-      for (const line of lines) {
-        if (line.startsWith('data:')) {
-          const dataChunk = line.slice(5);
-          if (dataChunk === '[DONE]') continue;
-          content += dataChunk;
-        }
-      }
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error('AI返回格式错误，无法解析');
-      const parsed = JSON.parse(jsonMatch[0]);
-      setProblemForm((current) => ({
-        ...current,
-        title: parsed.title || '',
-        description: parsed.description || '',
-        inputFormat: parsed.inputFormat || '',
-        outputFormat: parsed.outputFormat || '',
-        hint: parsed.hint || '',
-        difficulty: parsed.difficulty || '简单',
-      }));
-      if (parsed.examples && Array.isArray(parsed.examples) && parsed.examples.length > 0) {
-        setExamplesList(
-          parsed.examples.map((e: { input?: string; output?: string }, i: number) => ({
-            input: (e.input ?? '').trim(),
-            output: (e.output ?? '').trim(),
-            sortOrder: i,
-          }))
-        );
-      } else if (parsed.inputExample != null || parsed.outputExample != null) {
-        setExamplesList([{ input: (parsed.inputExample ?? '').trim(), output: (parsed.outputExample ?? '').trim(), sortOrder: 0 }]);
-      } else {
-        setExamplesList([{ input: '', output: '', sortOrder: 0 }]);
-      }
-      if (parsed.tags && Array.isArray(parsed.tags)) setTags(parsed.tags.slice(0, 5));
-      toast.success('AI解析成功，已自动填充表单');
-      setAiInput('');
-    } catch (error: any) {
-      console.error('AI解析失败:', error);
-      toast.error(error.message || 'AI解析失败，请手动填写');
-    } finally {
-      setAiParsing(false);
-    }
-  };
-
   const addTag = () => {
     if (!tagInput.trim()) return;
     if (tags.length >= 5) { toast('最多只能添加5个标签'); return; }
@@ -353,9 +263,6 @@ ${aiInput}`;
     setCheckerFiles,
     checkerGuideVisible,
     setCheckerGuideVisible,
-    aiInput,
-    setAiInput,
-    aiParsing,
     examplesList,
     setExamplesList,
     deleteModalVisible,
@@ -367,7 +274,6 @@ ${aiInput}`;
     handleDelete,
     updateProblemForm,
     handleSubmit,
-    handleAiParse,
     addTag,
     removeTag,
   };

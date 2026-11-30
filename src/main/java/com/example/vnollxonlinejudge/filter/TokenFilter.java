@@ -82,19 +82,6 @@ public class TokenFilter implements Filter {
                     }
                 }
             }
-            if (token != null && token.equals("Vnollx-Ai-Agent")) {
-                // 允许 AI 代理通过，并从查询参数中注入 uid 到上下文，供后端使用
-                String uidParam = request.getParameter("uid");
-                if (uidParam != null && !uidParam.isEmpty()) {
-                    request.setAttribute("uid", uidParam);
-                    try {
-                        UserContextHolder.setCurrentUserId(Long.parseLong(uidParam));
-                    } catch (Exception ignored) {
-                    }
-                }
-                filterChain.doFilter(request, response);
-                return;
-            }
             if (ok){
                 filterChain.doFilter(request, response);
                 return;

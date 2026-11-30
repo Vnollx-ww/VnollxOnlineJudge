@@ -62,11 +62,6 @@ export const PermissionCode = {
   COMMENT_CREATE: 'comment:create',
   COMMENT_DELETE: 'comment:delete',
 
-  // AI配置权限
-  AI_CONFIG_VIEW: 'ai:config_view',
-  AI_CONFIG_UPDATE: 'ai:config_update',
-  AI_CHAT: 'ai:chat',
-
   // 系统管理权限
   SYSTEM_SETTINGS: 'system:settings',
   SYSTEM_MONITOR: 'system:monitor',

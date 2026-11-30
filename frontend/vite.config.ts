@@ -33,7 +33,7 @@ export default defineConfig({
           // React 核心库单独打包
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
           // Markdown 相关库单独打包
-          'markdown-vendor': ['marked', 'react-markdown', 'react-syntax-highlighter', 'highlight.js'],
+          'markdown-vendor': ['marked', 'react-syntax-highlighter', 'highlight.js'],
           // 其他工具库
           'utils-vendor': ['axios', 'dayjs', 'dompurify'],
         },

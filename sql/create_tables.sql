@@ -528,98 +528,8 @@ create table user_tag
 create index user_tag_uid_index
     on user_tag (uid);
 
--- -----------------------------------------------------
--- AI 模型表、用户对话记录表
--- -----------------------------------------------------
-create table ai_model
-(
-    id           bigint auto_increment comment '模型ID'
-        primary key,
-    name         varchar(100)                        not null comment '模型显示名称',
-    provider     varchar(32) default 'openai_compatible' not null comment '适配器类型：openai_compatible / gemini 等',
-    model_code   varchar(128)                        not null comment '真实厂商模型名（透传给上游 SDK，如 mistral-large-latest、glm-4.7）',
-    base_url     varchar(512)                        null comment '上游 API base URL（openai_compatible 必填）',
-    logo_url     varchar(512)                        null comment '模型 Logo 图片地址',
-    api_key      varchar(512)                        null comment 'API 密钥(加密存储)',
-    extra_config json                                null comment '扩展配置(JSON)',
-    sort_order   int default 0                       null comment '排序序号',
-    status       tinyint default 1                   null comment '状态：1-启用，0-禁用',
-    proxy_type   varchar(20) default 'overseas'       null comment '代理类型：domestic-国内，overseas-国外',
-    create_time  datetime default CURRENT_TIMESTAMP  null comment '创建时间',
-    update_time  datetime default CURRENT_TIMESTAMP  null on update CURRENT_TIMESTAMP comment '更新时间',
-    constraint uk_ai_model_provider_code unique (provider, model_code),
-    index idx_status (status),
-    index idx_sort_order (sort_order)
-) comment 'AI 模型配置表' collate = utf8mb4_unicode_ci;
-
-create table ai_chat_record
-(
-    id               bigint auto_increment comment '记录ID'
-        primary key,
-    user_id          int                                 not null comment '用户ID',
-    model_id         bigint                              not null comment '使用的AI模型ID',
-    session_id       varchar(64)                         null comment '会话ID(多轮对话分组)',
-    user_message     text                                not null comment '用户提问内容',
-    model_reply      text                                null comment '模型回答内容',
-    thinking_content text                                null comment '思考过程内容（如智谱 reasoning）',
-    prompt_tokens    int                                 null comment '请求消耗 token 数',
-    completion_tokens int                               null comment '回答消耗 token 数',
-    total_tokens     int                                 null comment '总 token 数',
-    latency_ms       int                                 null comment '响应耗时(毫秒)',
-    status           varchar(20) default 'success'      null comment '状态：success/fail/timeout/error',
-    error_message    text                                null comment '失败时的错误信息',
-    create_time      datetime default CURRENT_TIMESTAMP  null comment '提问时间',
-    reply_time       datetime                            null comment '回答完成时间',
-    constraint fk_ai_chat_record_user
-        foreign key (user_id) references user (id) on delete cascade,
-    constraint fk_ai_chat_record_model
-        foreign key (model_id) references ai_model (id) on delete restrict,
-    index idx_user_id (user_id),
-    index idx_model_id (model_id),
-    index idx_session_id (session_id),
-    index idx_create_time (create_time),
-    index idx_user_create (user_id, create_time)
-) comment '用户AI对话记录表' collate = utf8mb4_unicode_ci;
-
-create table ai_chat_session
-(
-    id              varchar(64)                         not null comment '会话ID'
-        primary key,
-    user_id         int                                 not null comment '用户ID',
-    title           varchar(120)                       null comment '会话标题',
-    last_model_id   bigint                              null comment '最近一次使用的模型ID',
-    message_count   int          default 0              null comment '消息轮数',
-    last_message_at datetime                            null comment '最后一条消息时间',
-    create_time     datetime     default CURRENT_TIMESTAMP null comment '创建时间',
-    update_time     datetime     default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP comment '更新时间',
-    constraint fk_ai_chat_session_user
-        foreign key (user_id) references user (id) on delete cascade,
-    constraint fk_ai_chat_session_model
-        foreign key (last_model_id) references ai_model (id) on delete set null,
-    index idx_ai_chat_session_user (user_id),
-    index idx_ai_chat_session_last_message (user_id, last_message_at),
-    index idx_ai_chat_session_update (user_id, update_time)
-) comment '用户AI会话表' collate = utf8mb4_unicode_ci;
-
-create table ai_chat_summary
-(
-    id                      bigint auto_increment comment '摘要ID'
-        primary key,
-    user_id                 int                                 not null comment '用户ID',
-    session_id              varchar(64)                         null comment '会话ID',
-    summary_content         text                                not null comment '摘要内容',
-    covered_until_record_id bigint                              null comment '本次摘要覆盖到的最后一条 ai_chat_record 的 ID',
-    covered_rounds          int          default 0              null comment '被摘要的对话轮数',
-    create_time             datetime     default CURRENT_TIMESTAMP null comment '创建时间',
-    update_time             datetime     default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP comment '更新时间',
-    constraint fk_ai_chat_summary_user
-        foreign key (user_id) references user (id) on delete cascade,
-    index idx_user_id (user_id),
-    index idx_ai_chat_summary_session (user_id, session_id)
-) comment '用户AI对话摘要表' collate = utf8mb4_unicode_ci;
-
 -- =====================================================
--- 初始化 AI 模型
+-- 初始化角色数据
 -- =====================================================
 INSERT INTO `role` (`id`, `code`, `name`, `description`) VALUES
 (1, 'SUPER_ADMIN', '超级管理员', '拥有系统所有权限'),
@@ -628,7 +538,7 @@ INSERT INTO `role` (`id`, `code`, `name`, `description`) VALUES
 (4, 'TEACHER', '教师', '教师角色，可管理题目/比赛/练习、查看学生提交与数据统计');
 
 -- =====================================================
--- 初始化权限数据（id 从 1 开始，1-5 用户 6-10 题目 11-17 比赛 18-22 练习 23-26 提交 27-31 题解 32-35 标签 36-38 通知 39-41 社交 42-44 AI 45-47 系统 48-52 角色）
+-- 初始化权限数据（id 从 1 开始，1-5 用户 6-10 题目 11-17 比赛 18-22 练习 23-26 提交 27-31 题解 32-35 标签 36-38 通知 39-41 社交 45-47 系统 48-52 角色；42-44 留空）
 -- =====================================================
 INSERT INTO `permission` (`id`, `code`, `name`, `description`, `module`) VALUES
 (1, 'user:view', '查看用户', '查看用户列表和详情', 'user'),
@@ -672,9 +582,6 @@ INSERT INTO `permission` (`id`, `code`, `name`, `description`, `module`) VALUES
 (39, 'friend:use', '好友功能', '使用好友功能', 'social'),
 (40, 'comment:create', '发布评论', '发布评论', 'social'),
 (41, 'comment:delete', '删除评论', '删除评论', 'social'),
-(42, 'ai:config_view', '查看AI配置', '查看AI配置', 'ai'),
-(43, 'ai:config_update', '更新AI配置', '更新AI配置', 'ai'),
-(44, 'ai:chat', 'AI对话', '使用AI对话功能', 'ai'),
 (45, 'system:settings', '系统设置', '修改系统设置', 'system'),
 (46, 'system:monitor', '系统监控', '查看系统监控信息', 'system'),
 (47, 'system:log', '系统日志', '查看系统日志', 'system'),
@@ -686,27 +593,27 @@ INSERT INTO `permission` (`id`, `code`, `name`, `description`, `module`) VALUES
 
 -- =====================================================
 -- 初始化角色-权限关联（仅 role_id、permission_id 数字）
--- 1=超级管理员 全量 1-52；2=管理员 1-44；3=用户 指定；4=教师 指定
+-- 1=超级管理员 全量（1-41、45-52）；2=管理员 1-41；3=用户 指定；4=教师 指定
 -- =====================================================
 INSERT INTO `role_permission` (`role_id`, `permission_id`)
 SELECT 1, n FROM (SELECT 1 AS n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
     UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
     UNION SELECT 21 UNION SELECT 22 UNION SELECT 23 UNION SELECT 24 UNION SELECT 25 UNION SELECT 26 UNION SELECT 27 UNION SELECT 28 UNION SELECT 29 UNION SELECT 30
     UNION SELECT 31 UNION SELECT 32 UNION SELECT 33 UNION SELECT 34 UNION SELECT 35 UNION SELECT 36 UNION SELECT 37 UNION SELECT 38 UNION SELECT 39 UNION SELECT 40
-    UNION SELECT 41 UNION SELECT 42 UNION SELECT 43 UNION SELECT 44 UNION SELECT 45 UNION SELECT 46 UNION SELECT 47 UNION SELECT 48 UNION SELECT 49 UNION SELECT 50
+    UNION SELECT 41 UNION SELECT 45 UNION SELECT 46 UNION SELECT 47 UNION SELECT 48 UNION SELECT 49 UNION SELECT 50
     UNION SELECT 51 UNION SELECT 52) t;
 INSERT INTO `role_permission` (`role_id`, `permission_id`)
 SELECT 2, n FROM (SELECT 1 AS n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
     UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
     UNION SELECT 21 UNION SELECT 22 UNION SELECT 23 UNION SELECT 24 UNION SELECT 25 UNION SELECT 26 UNION SELECT 27 UNION SELECT 28 UNION SELECT 29 UNION SELECT 30
     UNION SELECT 31 UNION SELECT 32 UNION SELECT 33 UNION SELECT 34 UNION SELECT 35 UNION SELECT 36 UNION SELECT 37 UNION SELECT 38 UNION SELECT 39 UNION SELECT 40
-    UNION SELECT 41 UNION SELECT 42 UNION SELECT 43 UNION SELECT 44) t;
+    UNION SELECT 41) t;
 INSERT INTO `role_permission` (`role_id`, `permission_id`) VALUES
-(3, 6), (3, 11), (3, 18), (3, 23), (3, 26), (3, 27), (3, 28), (3, 32), (3, 36), (3, 39), (3, 40), (3, 41), (3, 44);
+(3, 6), (3, 11), (3, 18), (3, 23), (3, 26), (3, 27), (3, 28), (3, 32), (3, 36), (3, 39), (3, 40), (3, 41);
 INSERT INTO `role_permission` (`role_id`, `permission_id`) VALUES
 (4, 6), (4, 7), (4, 8), (4, 9), (4, 10), (4, 11), (4, 12), (4, 13), (4, 14), (4, 15), (4, 16), (4, 17), (4, 18), (4, 19), (4, 20),
 (4, 21), (4, 22), (4, 23), (4, 24), (4, 25), (4, 26), (4, 27), (4, 28), (4, 29), (4, 30), (4, 31), (4, 32), (4, 33), (4, 34), (4, 35), (4, 36),
-(4, 37), (4, 38), (4, 39), (4, 40), (4, 41), (4, 44), (4, 46);
+(4, 37), (4, 38), (4, 39), (4, 40), (4, 41), (4, 46);
 
 -- =====================================================
 -- 初始化标签数据（id 从 1 开始）
@@ -718,14 +625,3 @@ INSERT INTO `tag` (`id`, `name`) VALUES
 (16, '模拟'), (17, '回溯'), (18, '栈'), (19, '队列'), (20, '递归'),
 (21, '分治'), (22, '位运算'), (23, '双指针'), (24, '滑动窗口'), (25, '前缀和'),
 (26, '并查集'), (27, '字典树'), (28, '线段树'), (29, '单调栈'), (30, '单调队列');
-
--- =====================================================
--- 初始化 AI 模型（示例：provider + model_code 唯一组合）
--- =====================================================
-INSERT INTO ai_model (id, name, provider, model_code, base_url, logo_url, api_key, extra_config, sort_order, status, proxy_type)
-VALUES
-(1, 'Mistral Large',   'openai_compatible', 'mistral-large-latest', 'https://api.mistral.ai/v1',                              NULL, '',                       NULL,                                          0, 1, 'overseas'),
-(2, 'GLM-4.7',         'openai_compatible', 'glm-4.7',              'https://open.bigmodel.cn/api/paas/v4',                  NULL, 'your-zhipu-api-key',     NULL,                                          2, 0, 'domestic'),
-(3, 'Qwen Plus',       'openai_compatible', 'qwen-plus',            'https://dashscope.aliyuncs.com/compatible-mode/v1',     NULL, 'your-dashscope-api-key', NULL,                                          1, 1, 'domestic'),
-(4, 'DeepSeek v3.1',   'openai_compatible', 'deepseek-v3.1',        'https://dashscope.aliyuncs.com/compatible-mode/v1',     NULL, 'your-dashscope-api-key', JSON_OBJECT('enable_thinking', false),         3, 1, 'domestic'),
-(5, 'GLM-5.1 (NVIDIA)', 'openai_compatible', 'z-ai/glm-5.1',        'https://integrate.api.nvidia.com/v1',                   NULL, '',                       JSON_OBJECT('top_p', 1),                       4, 1, 'overseas');

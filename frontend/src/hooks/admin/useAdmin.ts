@@ -10,7 +10,6 @@ import {
   BookOpen,
   Key,
   BarChart3,
-  Bot,
   BookMarked,
   Bell,
 } from 'lucide-react';
@@ -105,7 +104,6 @@ export const useAdmin = () => {
     { key: '/admin/statistics', icon: BarChart3, label: '数据统计', permissions: [PermissionCode.SYSTEM_MONITOR] },
     { key: '/admin/roles', icon: Shield, label: '角色管理', permissions: [PermissionCode.ROLE_VIEW] },
     { key: '/admin/permissions', icon: Key, label: '权限分配', permissions: [PermissionCode.PERMISSION_ASSIGN] },
-    { key: '/admin/ai-models', icon: Bot, label: 'AI 模型', permissions: [PermissionCode.AI_CONFIG_VIEW] },
     { key: '/admin/dicts', icon: BookMarked, label: '字典管理', permissions: [PermissionCode.SYSTEM_SETTINGS] },
     { key: '/admin/notifications', icon: Bell, label: '通知管理', permissions: [PermissionCode.NOTIFICATION_CREATE] },
   ];

@@ -1,6 +1,5 @@
 package com.example.vnollxonlinejudge.config;
 
-import com.example.vnollxonlinejudge.websocket.AiWebSocketHandler;
 import com.example.vnollxonlinejudge.websocket.CompetitionFirstBloodWebSocketHandler;
 import com.example.vnollxonlinejudge.websocket.JudgeWebSocketHandler;
 import com.example.vnollxonlinejudge.websocket.MessageWebSocketHandler;
@@ -20,19 +19,16 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private final JudgeWebSocketHandler judgeWebSocketHandler;
     private final NotificationWebSocketHandler notificationWebSocketHandler;
     private final MessageWebSocketHandler messageWebSocketHandler;
-    private final AiWebSocketHandler aiWebSocketHandler;
     private final CompetitionFirstBloodWebSocketHandler competitionFirstBloodWebSocketHandler;
 
     @Autowired
     public WebSocketConfig(JudgeWebSocketHandler judgeWebSocketHandler,
                           NotificationWebSocketHandler notificationWebSocketHandler,
                           MessageWebSocketHandler messageWebSocketHandler,
-                          AiWebSocketHandler aiWebSocketHandler,
                           CompetitionFirstBloodWebSocketHandler competitionFirstBloodWebSocketHandler) {
         this.judgeWebSocketHandler = judgeWebSocketHandler;
         this.notificationWebSocketHandler = notificationWebSocketHandler;
         this.messageWebSocketHandler = messageWebSocketHandler;
-        this.aiWebSocketHandler = aiWebSocketHandler;
         this.competitionFirstBloodWebSocketHandler = competitionFirstBloodWebSocketHandler;
     }
 
@@ -43,8 +39,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
         registry.addHandler(notificationWebSocketHandler, "/ws/notification")
                 .setAllowedOriginPatterns("*");
         registry.addHandler(messageWebSocketHandler, "/ws/message")
-                .setAllowedOriginPatterns("*");
-        registry.addHandler(aiWebSocketHandler, "/ws/ai")
                 .setAllowedOriginPatterns("*");
         registry.addHandler(competitionFirstBloodWebSocketHandler, "/ws/competition/first-blood")
                 .setAllowedOriginPatterns("*");

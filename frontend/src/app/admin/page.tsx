@@ -5,7 +5,6 @@ import AdminProblems from './AdminProblems';
 import AdminSolves from './AdminSolves';
 import AdminCompetitions from './AdminCompetitions';
 import AdminPractices from './AdminPractices';
-import AdminAiModels from './AdminAiModels';
 import AdminDicts from './AdminDicts';
 import AdminPermissions from './AdminPermissions';
 import AdminRoles from './AdminRoles';
@@ -116,7 +115,6 @@ const Admin: React.FC = () => {
             <Route path="statistics" element={<AdminStatistics />} />
             <Route path="roles" element={<AdminRoles />} />
             <Route path="permissions" element={<AdminPermissions />} />
-            <Route path="ai-models" element={<AdminAiModels />} />
             <Route path="dicts" element={<AdminDicts />} />
             <Route path="notifications" element={<AdminNotifications />} />
             <Route path="*" element={<AdminUsers />} />

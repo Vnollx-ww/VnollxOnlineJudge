@@ -38,7 +38,6 @@ Vnollx 在线评测系统是一个创新的在线平台，为程序员提供了�
 - **📚 丰富的题目资源** - 精选算法题，覆盖基础到进阶难度
 - **🏆 竞赛与排名** - 公开/私有竞赛，实时排行榜，ACM 赛制
 - **👥 社区交流** - 题解分享、评论、好友与私信、系统通知
-- **🤖 AI 助手** - 多模型对话（Gemini、Kimi、MiniMax、Mistral、DeepSeek、通义千问、智谱），题目分析、学习建议，支持国内/海外双代理部署
 - **⚡ 高性能架构** - MySQL 主从、Redis 缓存、RabbitMQ 异步评测、虚拟线程
 - **🔒 安全可靠** - JWT 认证、RBAC 权限、BCrypt 密码加密
 
@@ -68,11 +67,6 @@ Vnollx 在线评测系统是一个创新的在线平台，为程序员提供了�
 - **GoJudge** - 高性能代码评测引擎
 - **Docker** - 容器化评测环境
 - **多语言支持** - C++、Python、Java
-
-### AI 服务
-- **Python 代理** - FastAPI，统一调用多厂商 API，支持工具调用（OjTools）
-- **多模型** - Gemini、Kimi、MiniMax、Mistral、DeepSeek、通义千问、智谱
-- **双机部署** - 国内代理 + 海外代理，按模型分配，提升访问稳定性
 
 ### 部署运维
 - **容器化**: Docker + Docker Compose
@@ -189,8 +183,6 @@ docker-compose up -d
 - 管理后台: http://localhost:3000/admin（前端启动后）
 - 健康检查: http://localhost:8080/actuator/health
 
-4. **AI 对话**：需额外部署本仓库 **VnollxOnlineJudge-Proxy** 目录下的 Python 代理；生产建议国内/海外各部署一台，并在 `application.yml` 中配置 `ai.proxy.domestic.url` 与 `ai.proxy.overseas.url`。详见 [部署文档 - AI 代理双机部署](docs/部署文档.md#7-ai-代理部署python—国内--海外双机)。
-
 ### 手动部署
 
 1. **配置数据库**
@@ -266,16 +258,9 @@ npm run dev
 - **通知系统** - 系统通知、竞赛公告、WebSocket 实时推送
 - **排行榜** - 用户排名、解题统计
 
-### 🤖 AI 助手
-- **多模型对话** - Gemini、Kimi、MiniMax、Mistral、DeepSeek、通义千问、智谱（后台配置 API Key）
-- **会话管理** - 多会话、历史记录、流式输出
-- **题目分析** - 题目页一键带入上下文请求分析
-- **学习建议** - 个人主页「AI 学习建议」自动建会话并发送个性化提示词
-- **部署** - AI 代理（Python）建议国内/海外双机部署，详见 [部署文档](docs/部署文档.md)
-
 ### 🔐 权限管理
 - **RBAC** - 角色与权限码，细粒度控制
-- **管理后台** - 用户/题目/比赛/练习/题解/通知/统计/角色权限/AI 模型管理
+- **管理后台** - 用户/题目/比赛/练习/题解/通知/统计/角色权限管理
 
 ## 🔧 配置说明
 

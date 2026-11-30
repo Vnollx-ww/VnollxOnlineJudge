@@ -819,30 +819,6 @@ export const useProblemDetail = () => {
     }
   };
 
-  const handleOpenAiAnalysis = () => {
-    if (!problem) return;
-    window.dispatchEvent(
-      new CustomEvent('open-ai-assistant', {
-        detail: {
-          forceNewSession: true,
-          problemContext: {
-            problemId: problem.id,
-            title: problem.title,
-            difficulty: problem.difficulty,
-            description: problem.description || '',
-            inputFormat: problem.inputFormat || '',
-            outputFormat: problem.outputFormat || '',
-            hint: problem.hint || '',
-            timeLimit: problem.timeLimit,
-            memoryLimit: problem.memoryLimit,
-            language,
-            code,
-          },
-        },
-      }),
-    );
-  };
-
   const copyToClipboard = async (text: string, label: string) => {
     const ok = await copyTextToClipboard(text);
     if (ok) toast.success(`已复制${label}`);
@@ -924,7 +900,6 @@ export const useProblemDetail = () => {
     showCelebration,
     setShowCelebration,
     userInfo,
-    handleOpenAiAnalysis,
     copyToClipboard,
     renderMarkdown,
   };

@@ -65,11 +65,6 @@ public class PermissionCode {
     public static final String COMMENT_CREATE = "comment:create";
     public static final String COMMENT_DELETE = "comment:delete";
     
-    // ==================== AI配置权限 ====================
-    public static final String AI_CONFIG_VIEW = "ai:config_view";
-    public static final String AI_CONFIG_UPDATE = "ai:config_update";
-    public static final String AI_CHAT = "ai:chat";
-    
     // ==================== 系统管理权限 ====================
     public static final String SYSTEM_SETTINGS = "system:settings";
     public static final String SYSTEM_MONITOR = "system:monitor";

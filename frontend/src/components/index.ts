@@ -4,9 +4,6 @@ export { AppLayout, Header, Sidebar } from './layout';
 // Auth
 export { default as AuthModal } from './auth/auth-modal';
 
-// AI Assistant
-export { default as AIAssistant } from './assistant/ai-assistant';
-
 // Particle Background
 export { default as ParticleBackground } from './common/particle-background';
 

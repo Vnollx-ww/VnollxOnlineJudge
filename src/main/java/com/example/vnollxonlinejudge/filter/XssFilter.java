@@ -30,10 +30,6 @@ public class XssFilter implements Filter {
             "/api/v1/judge/test",
             "/api/v1/friend/message",
             "/api/v1/solve/create",
-            // AI 对话内容可能含代码/Markdown，不做 XSS 清洗避免破坏
-            "/api/v1/ai/chat",
-            // 管理端保存 AI 模型配置（endpoint、extraConfig 等可能含特殊字符）
-            "/api/v1/admin/ai-model/save",
             // 管理端题目创建/更新：含 description、多组样例 JSON 等富文本，避免被 XSS 清洗破坏
             "/api/v1/admin/problem/create",
             "/api/v1/admin/problem/update"

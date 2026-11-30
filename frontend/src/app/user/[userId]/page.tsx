@@ -1,19 +1,16 @@
 import { Link } from 'react-router-dom';
-import { Spin, Tag, Avatar, Button, Tooltip } from '@/components';
-import { TrendingUp, Target, Bot, BarChart3, CheckCircle2 } from 'lucide-react';
+import { Spin, Tag, Avatar, Tooltip } from '@/components';
+import { TrendingUp, Target, BarChart3, CheckCircle2 } from 'lucide-react';
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip as RechartsTooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend,
 } from 'recharts';
-import { PermissionCode } from '@/constants/permissions';
 import Select from '@/components/ui/select';
-import { usePermission } from '@/contexts/PermissionContext';
 import { useUserProfile } from '@/hooks/user/useUserProfile';
 
 const CHART_COLORS = ['#1a73e8', '#34a853', '#f9ab00', '#d93025', '#9334e6', '#0d9488'];
 
 const UserProfile: React.FC = () => {
-  const { hasPermission } = usePermission();
   const {
     user,
     solvedProblems,
@@ -23,7 +20,6 @@ const UserProfile: React.FC = () => {
     learningDays,
     setLearningDays,
     isOwnProfile,
-    handleOpenAiLearningAdvice,
   } = useUserProfile();
 
   if (loading) {
@@ -122,18 +118,6 @@ const UserProfile: React.FC = () => {
                   ]}
                   style={{ width: 130 }}
                 />
-                {hasPermission(PermissionCode.AI_CHAT) && (
-                  <>
-                    <Button
-                      type="primary"
-                      icon={<Bot className="w-4 h-4" />}
-                      onClick={handleOpenAiLearningAdvice}
-                      style={{ backgroundColor: 'var(--gemini-accent)', color: 'var(--gemini-accent-text)', border: 'none' }}
-                    >
-                      AI学习建议
-                    </Button>
-                  </>
-                )}
               </div>
             </div>
 

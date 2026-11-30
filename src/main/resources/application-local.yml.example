@@ -58,11 +58,3 @@ judge-agent:
     - url: http://localhost:8090
       capacity: 2
   default-capacity: 2
-
-ai:
-  proxy:
-    domestic:
-      url: http://localhost:8000
-    overseas:
-      url: http://localhost:8000
-    timeout: 300

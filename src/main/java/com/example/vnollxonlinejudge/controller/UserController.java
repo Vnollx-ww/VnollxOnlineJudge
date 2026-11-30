@@ -85,7 +85,7 @@ public class UserController {
         return Result.Success(user, "修改个人信息成功");
     }
 
-    /** 上传图片（与头像同 bucket），用于头像、AI 模型 Logo 等。prefix 默认 avatar，传 ai-model 时存到 ai-model/ 目录 */
+    /** 上传图片（与头像同 bucket），prefix 默认 avatar，可按业务传入子目录前缀 */
     @PostMapping("/upload/avatar")
     public Result<String> uploadImage(@RequestParam("file") MultipartFile file,
                                      @RequestParam(value = "prefix", defaultValue = "avatar") String prefix) {

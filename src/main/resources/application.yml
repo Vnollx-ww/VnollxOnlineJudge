@@ -119,15 +119,6 @@ management:
       export:
         enabled: true
 
-# AI 代理配置（按模型 proxy_type 选择：国内走 domestic，国外走 overseas）
-ai:
-  proxy:
-    domestic:
-      url: ${AI_PROXY_DOMESTIC_URL:http://111.230.105.54:8000}
-    overseas:
-      url: ${AI_PROXY_OVERSEAS_URL:http://103.117.122.213:8000}
-    timeout: ${AI_PROXY_TIMEOUT:300}
-
 # Resilience4j 熔断配置
 resilience4j:
   circuitbreaker:
@@ -143,7 +134,3 @@ resilience4j:
         baseConfig: default
         slidingWindowSize: 20
         failureRateThreshold: 60
-      aiService:
-        baseConfig: default
-        failureRateThreshold: 40
-        waitDurationInOpenState: 120s

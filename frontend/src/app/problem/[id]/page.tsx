@@ -10,14 +10,12 @@ import {
   Edit,
   Minimize2,
   Copy,
-  Bot,
   History,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
-import { CodeEditor, OnlineIdeToolbar, PermissionGuard, ProblemWorkbench, SubmissionCodeBlock, WorkbenchResult } from '@/components';
-import { PermissionCode } from '@/constants/permissions';
+import { CodeEditor, OnlineIdeToolbar, ProblemWorkbench, SubmissionCodeBlock, WorkbenchResult } from '@/components';
 import SuccessCelebration from '@/components/common/success-celebration';
 import {
   useProblemDetail,
@@ -86,7 +84,6 @@ const ProblemDetail: React.FC = () => {
     showCelebration,
     setShowCelebration,
     userInfo,
-    handleOpenAiAnalysis,
     copyToClipboard,
     renderMarkdown,
   } = useProblemDetail();
@@ -260,16 +257,6 @@ const ProblemDetail: React.FC = () => {
       </div>
       <div className="flex-auto" />
       <div className="flex items-center gap-2 flex-none">
-        <PermissionGuard permission={PermissionCode.AI_CHAT}>
-          <Button
-            variant="outlined"
-            className="!text-[var(--gemini-text-primary)] hover:!text-[var(--gemini-accent-strong)]"
-            icon={<Bot className="w-4 h-4" />}
-            onClick={handleOpenAiAnalysis}
-          >
-            AI分析
-          </Button>
-        </PermissionGuard>
         <Button
           variant="outlined"
           className="!text-[var(--gemini-text-primary)] hover:!text-[var(--gemini-accent-strong)]"

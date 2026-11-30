@@ -2,9 +2,8 @@ import {
   BookOpen, 
   Users, 
   Code2, 
-  Trophy, 
+  Trophy,
   Terminal,
-  Bot,
 } from 'lucide-react';
 import { CountUp, CodeWindow } from '@/components';
 import { useHome } from '@/hooks/home/useHome';
@@ -34,11 +33,6 @@ const Home: React.FC = () => {
       icon: Users,
       title: '社区互动',
       description: '题目评论讨论，题解分享，与其他选手交流心得',
-    },
-    {
-      icon: Bot,
-      title: '多 AI 辅助学习',
-      description: '系统接入 Gemini、DeepSeek V4 等多种 AI 模型，辅助理解题目、优化思路与提升学习效率',
     },
   ];
 

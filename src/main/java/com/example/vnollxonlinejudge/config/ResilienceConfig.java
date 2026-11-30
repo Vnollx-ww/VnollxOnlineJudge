@@ -65,26 +65,6 @@ public class ResilienceConfig {
     }
 
     /**
-     * AI 服务熔断器（AI 服务可能不稳定，需要更严格的熔断）
-     */
-    @Bean
-    public CircuitBreaker aiCircuitBreaker(CircuitBreakerRegistry registry) {
-        CircuitBreakerConfig aiConfig = CircuitBreakerConfig.custom()
-                .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)
-                .slidingWindowSize(10)
-                .minimumNumberOfCalls(3)
-                .failureRateThreshold(40)
-                .waitDurationInOpenState(Duration.ofSeconds(120))
-                .permittedNumberOfCallsInHalfOpenState(2)
-                .slowCallDurationThreshold(Duration.ofSeconds(60))
-                .slowCallRateThreshold(50)
-                .automaticTransitionFromOpenToHalfOpenEnabled(true)
-                .build();
-
-        return registry.circuitBreaker("aiService", aiConfig);
-    }
-
-    /**
      * 外部服务熔断器（通用外部调用）
      */
     @Bean

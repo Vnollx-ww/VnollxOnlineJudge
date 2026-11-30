@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, type ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import { MessageCircle, Bell } from 'lucide-react';
 import Sidebar from './Sidebar';
-import AIAssistant from '../assistant/ai-assistant';
 import ParticleBackground from '../common/particle-background';
 import AuthModal, { type AuthMode } from '../auth/auth-modal';
 import { notificationApi, userApi } from '@/lib';
@@ -205,8 +204,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         onClose={() => setAuthOpen(false)}
         onModeChange={setAuthMode}
       />
-      {/* AI 助手 */}
-      <AIAssistant />
     </div>
   );
 };

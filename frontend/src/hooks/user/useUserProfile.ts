@@ -89,37 +89,6 @@ export const useUserProfile = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, learningDays, isOwnProfile]);
 
-  const handleOpenAiLearningAdvice = () => {
-    const passRate =
-      user && user.submitCount > 0 ? Math.round((user.passCount / user.submitCount) * 10000) / 100 : 0;
-    const solvedInfo =
-      solvedProblems.length > 0
-        ? solvedProblems.slice(0, 30).map((p) => `#${p.problemId} ${p.problemName || ''}`).join(', ')
-        : '暂无做题记录';
-    const prompt = `你是编程学习顾问。请根据以下学生数据，生成个性化学习进度报告和改进建议：
-
-【用户】${user?.name || '未知'}
-【总提交数】${user?.submitCount || 0}
-【通过题数】${user?.passCount || 0}
-【通过率】${passRate}%
-【近期已通过题目（最近30道）】${solvedInfo}
-
-请从以下方面给出分析和建议：
-1. **学习进度评估**：基于数据评估当前学习阶段和水平
-2. **薄弱环节分析**：根据做题记录分析可能的薄弱知识点
-3. **短期目标设定**：建议未来1-2周的具体学习目标
-4. **长期发展规划**：建议3-6个月的学习路线图
-5. **学习方法建议**：针对当前水平推荐高效的学习方法
-6. **每日计划**：推荐每日练习量和时间安排
-
-请使用Markdown格式，结构清晰，语言鼓励性。`;
-    window.dispatchEvent(
-      new CustomEvent('open-ai-assistant', {
-        detail: { message: prompt, forceNewSession: true, modelId: 1 },
-      }),
-    );
-  };
-
   return {
     user,
     solvedProblems,
@@ -129,6 +98,5 @@ export const useUserProfile = () => {
     learningDays,
     setLearningDays,
     isOwnProfile,
-    handleOpenAiLearningAdvice,
   };
 };
