@@ -23,7 +23,7 @@ public class CppRunner extends AbstractLanguageRunner {
     @Override
     public CompileResult compile(GoJudgeClient.Session session, String code) {
         return compileWithArtifact(session,
-                new String[]{"/usr/bin/g++", "a.cc", "-o", "a"},
+                new String[]{"/usr/bin/g++", "-std=gnu++23", "-O0", "-pipe", "a.cc", "-o", "a"},
                 DEFAULT_ENV, "a.cc", code, "a",
                 10_000_000_000L, 50);
     }

@@ -51,6 +51,7 @@ export interface CompetitionProblem {
   submitCount?: number;
   passCount?: number;
   isSolved?: boolean | null;
+  isSaved?: boolean | null;
 }
 
 export interface Comment {
@@ -474,7 +475,7 @@ export const useCompetitionProblemDetail = () => {
     let cancelled = false;
     void (async () => {
       try {
-        const data = await submissionApi.getOiCode<{ code?: string; language?: string }>(
+        const data = await submissionApi.getOiCode<{ code?: string; language?: string; status?: string }>(
           competitionId,
           problem.id,
         );
@@ -495,6 +496,14 @@ export const useCompetitionProblemDetail = () => {
         oiSavedLanguageRef.current = mappedLanguage || null;
         if (mappedLanguage) setLanguage(mappedLanguage);
         setCode(savedCode);
+        if (data.data?.status === '已保存') {
+          setRunResult({
+            variant: 'info',
+            source: 'submit',
+            headline: '已保存',
+            description: '代码已保存，比赛结束后统一评测',
+          });
+        }
       } catch {
         // 没有已保存代码时由本地模板兜底
       }

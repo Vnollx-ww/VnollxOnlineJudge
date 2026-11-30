@@ -192,6 +192,33 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         }
         boolean teamCompetition = "TEAM".equalsIgnoreCase(competition.getParticipantType());
         Set<Long> solvedIds = userSolvedProblemService.getSolvedProblemIdsInCompetition(userId, competitionId);
+        // OI：一次性查出当前用户/队伍已保存的题目，供题单列表展示“已保存”
+        Set<Long> savedProblemIds = new HashSet<>();
+        if ("OI".equalsIgnoreCase(competition.getRule())) {
+            Long teamId = null;
+            if (teamCompetition) {
+                CompetitionTeam team = competitionTeamService.getTeamByMember(competitionId, userId);
+                teamId = team == null ? null : team.getId();
+            }
+            QueryWrapper<Submission> savedWrapper = new QueryWrapper<>();
+            savedWrapper.eq("competition_id", competitionId)
+                    .eq("status", STATUS_SAVED)
+                    .select("problem_id");
+            if (teamCompetition) {
+                if (teamId == null) {
+                    savedWrapper.apply("1 = 0");
+                } else {
+                    savedWrapper.eq("team_id", teamId);
+                }
+            } else {
+                savedWrapper.eq("user_id", userId);
+            }
+            for (Submission submission : submissionMapper.selectList(savedWrapper)) {
+                if (submission.getProblemId() != null) {
+                    savedProblemIds.add(submission.getProblemId());
+                }
+            }
+        }
         List<CompetitionProblem> ordered = competitionProblemService.getProblemList(competitionId);
         Map<Long, Problem> titleMap = loadTitles(
                 ordered.stream().map(CompetitionProblem::getProblemId).collect(Collectors.toList()));
@@ -210,6 +237,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             vo.setPassCount(stat == null || stat.getPassCount() == null ? 0 : stat.getPassCount());
             vo.setSubmitCount(stat == null || stat.getSubmitCount() == null ? 0 : stat.getSubmitCount());
             vo.setIsSolved(solvedIds.contains(vo.getId()));
+            vo.setIsSaved(savedProblemIds.contains(vo.getId()));
             problems.add(vo);
         }
         return problems;

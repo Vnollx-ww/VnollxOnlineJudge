@@ -61,7 +61,8 @@ public class SubmissionController {
         }
         return Result.Success(Map.of(
                 "code", submission.getCode() == null ? "" : submission.getCode(),
-                "language", submission.getLanguage() == null ? "" : submission.getLanguage()
+                "language", submission.getLanguage() == null ? "" : submission.getLanguage(),
+                "status", submission.getStatus() == null ? "" : submission.getStatus()
         ), "获取保存的代码成功");
     }
 }

@@ -231,7 +231,7 @@ const CompetitionProblemDetail: React.FC = () => {
                 <span className="min-w-0 flex-1 truncate">
                   {String.fromCharCode('A'.charCodeAt(0) + index)}. {item.title}
                 </span>
-                {item.isSolved && (
+                {item.isSolved ? (
                   <span
                     className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
                     style={{
@@ -242,7 +242,18 @@ const CompetitionProblemDetail: React.FC = () => {
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.6} />
                   </span>
-                )}
+                ) : item.isSaved ? (
+                  <span
+                    className="inline-flex h-5 shrink-0 items-center rounded px-1 text-[11px]"
+                    style={{
+                      backgroundColor: 'rgba(26, 115, 232, 0.12)',
+                      color: 'var(--gemini-info, #1a73e8)',
+                    }}
+                    title="已保存"
+                  >
+                    已保存
+                  </span>
+                ) : null}
               </span>
             ),
           }))}

@@ -13,4 +13,6 @@ public class CompetitionProblemBriefVo {
     private Integer passCount;
     /** 当前登录用户在该比赛中是否已通过 */
     private Boolean isSolved;
+    /** OI：当前用户/所属队伍在该题是否已保存代码。 */
+    private Boolean isSaved;
 }

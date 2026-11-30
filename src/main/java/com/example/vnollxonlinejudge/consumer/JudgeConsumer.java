@@ -144,6 +144,9 @@ public class JudgeConsumer {
         if (!updated) {
             logger.warn("评测结果写入失败，提交记录可能已被删除: snowflakeId={}", judgeInfo.getSnowflakeId());
         }
+        // 先推送最终结果，再做比赛统计/标签/一血后处理，降低用户感知延迟。
+        sendUpdate(judgeInfo, result.getStatus(), result.getRunTime(), result.getMemory(), storedError, storedPass, storedTest,
+                pushCaseInput, pushCaseExpected, pushActualOutput);
         // 后处理（比赛统计/标签/一血）失败绝不能覆盖已经得出的评测结果；
         // 比赛榜单/统计均从 submission 表派生，后处理失败不影响名次。
         try {
@@ -155,8 +158,6 @@ public class JudgeConsumer {
         } catch (Exception e) {
             logger.error("评测后处理失败（不影响评测结果）: snowflakeId={}", judgeInfo.getSnowflakeId(), e);
         }
-        sendUpdate(judgeInfo, result.getStatus(), result.getRunTime(), result.getMemory(), storedError, storedPass, storedTest,
-                pushCaseInput, pushCaseExpected, pushActualOutput);
         logger.info("评测完成: snowflakeId={}", judgeInfo.getSnowflakeId());
     }
 

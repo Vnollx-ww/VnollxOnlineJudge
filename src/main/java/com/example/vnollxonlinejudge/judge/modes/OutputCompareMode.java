@@ -1,14 +1,19 @@
 package com.example.vnollxonlinejudge.judge.modes;
 
 import com.example.vnollxonlinejudge.judge.GoJudgeResult;
+import com.example.vnollxonlinejudge.judge.JudgeException;
 import com.example.vnollxonlinejudge.judge.JudgeStatuses;
 import com.example.vnollxonlinejudge.judge.JudgeSupport;
 import com.example.vnollxonlinejudge.judge.OutputComparator;
 import com.example.vnollxonlinejudge.judge.TestCase;
 import com.example.vnollxonlinejudge.model.result.RunResult;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * 标准 / 浮点模式共用的测试点循环骨架：读 .in 跑用户程序，再用子类 comparator 比 stdout。
+ * 标准 / 浮点模式共用的测试点循环骨架：一次批量提交所有测试点，
+ * 再按顺序用子类 comparator 比对 stdout，遇到失败点立即结束。
  */
 public abstract class OutputCompareMode implements JudgeMode {
 
@@ -16,12 +21,22 @@ public abstract class OutputCompareMode implements JudgeMode {
 
     @Override
     public RunResult evaluate(JudgeContext context, RunResult result) {
-        int index = 1;
-        for (TestCase testCase : context.cases()) {
-            String inputText = JudgeSupport.readText(testCase.input());
-            GoJudgeResult run = context.runner().run(
-                    context.session(), context.code(), context.artifactId(), inputText,
-                    context.cpuLimitNs(), context.memoryLimitBytes());
+        List<TestCase> cases = context.cases();
+        List<String> inputs = new ArrayList<>(cases.size());
+        for (TestCase testCase : cases) {
+            inputs.add(JudgeSupport.readText(testCase.input()));
+        }
+        List<GoJudgeResult> runs = context.runner().runBatch(
+                context.session(), context.code(), context.artifactId(), inputs,
+                context.cpuLimitNs(), context.memoryLimitBytes());
+        if (runs == null || runs.size() != cases.size()) {
+            throw new JudgeException("go-judge 批量运行结果数量不匹配");
+        }
+
+        for (int i = 0; i < cases.size(); i++) {
+            TestCase testCase = cases.get(i);
+            String inputText = inputs.get(i);
+            GoJudgeResult run = runs.get(i);
             JudgeSupport.accumulate(result, run);
 
             String rawStatus = run.getStatus() == null ? "" : run.getStatus();
@@ -48,8 +63,7 @@ public abstract class OutputCompareMode implements JudgeMode {
                 return result;
             }
 
-            result.setPassCount(index);
-            index++;
+            result.setPassCount(i + 1);
         }
         // 所有测试点通过：显式标记 AC，避免 status 为 null 被前端显示为“未知状态”
         result.setStatus(JudgeStatuses.ACCEPTED);

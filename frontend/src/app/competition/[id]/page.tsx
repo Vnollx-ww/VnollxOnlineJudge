@@ -91,6 +91,8 @@ const CompetitionDetail: React.FC = () => {
       render: (_: unknown, record: Problem) =>
         record.isSolved ? (
           <Tag color="success">已通过</Tag>
+        ) : record.isSaved ? (
+          <Tag color="blue">已保存</Tag>
         ) : (
           <Tag>未通过</Tag>
         ),

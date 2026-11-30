@@ -87,7 +87,7 @@ public class SpecialMode implements JudgeMode {
 
     private CheckerCompile compileChecker(GoJudgeClient.Session session, String code) {
         GoJudgeCommand command = GoJudgeCommand.builder()
-                .args("/usr/bin/g++", "checker.cc", "-o", "a")
+                .args("/usr/bin/g++", "-std=gnu++23", "-O0", "-pipe", "checker.cc", "-o", "a")
                 .env("PATH=/usr/bin:/bin")
                 .stdin("")
                 .cpuLimitNs(CHECKER_CPU_LIMIT_NS)

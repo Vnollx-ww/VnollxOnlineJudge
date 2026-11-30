@@ -24,6 +24,7 @@ export interface CompetitionProblem {
   submitCount: number;
   passCount: number;
   isSolved?: boolean | null;
+  isSaved?: boolean | null;
 }
 
 export interface Countdown {

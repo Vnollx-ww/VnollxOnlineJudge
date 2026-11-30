@@ -25,7 +25,7 @@
   服务器无需预先启动编排。脚本检测到容器缺失时会自动：
   启动 mysql/redis/rabbitmq/minio/go-judge -> 等待 MySQL 健康
   -> 启动 vnollx + vnollx-web -> 等待健康。
-  数据库不会自动导入；首次需先手动导入 sql/create_tables.sql。
+  数据库初始化不在本脚本内；如为空请先自行导入建表 SQL。
 
 配置：复制同目录 .env.example 为 .env（.env 已被 gitignore）。
 """
@@ -381,7 +381,6 @@ def sync_infra(*, user: str, host: str, key: Path, remote_dir: str) -> None:
             ROOT / "scripts/运维脚本/deploy-frontend-static.sh",
             f"{remote_dir}/scripts/deploy-frontend-static.sh",
         ),
-        (ROOT / "sql/create_tables.sql", f"{remote_dir}/sql/create_tables.sql"),
     ]
     for local, _ in files:
         if not local.is_file():
@@ -392,7 +391,7 @@ def sync_infra(*, user: str, host: str, key: Path, remote_dir: str) -> None:
         user,
         host,
         key,
-        f"mkdir -p {remote_dir}/nginx/conf.d/includes {remote_dir}/scripts {remote_dir}/static {remote_dir}/sql",
+        f"mkdir -p {remote_dir}/nginx/conf.d/includes {remote_dir}/scripts {remote_dir}/static",
         doing=f"确保 {remote_dir} 目录结构存在",
     )
     for local, target in files:
@@ -425,14 +424,14 @@ def load_remote_images(*, user: str, host: str, key: Path, remote_dir: str, tar_
 
 
 def required_containers(nginx_container: str) -> list[str]:
-    return ["mysql", "redis", "rabbitmq", "minio", "go-judge", "vnollx", nginx_container]
+    return ["mysql", "redis", "rabbitmq", "minio", "vnollxoj-go-judge", "vnollx", nginx_container]
 
 
 def stack_ready(*, user: str, host: str, key: Path, nginx_container: str) -> bool:
-    return all(
-        remote_ok(user, host, key, f"docker inspect {name} >/dev/null 2>&1")
-        for name in required_containers(nginx_container)
+    checks = " && ".join(
+        f"docker inspect {name} >/dev/null 2>&1" for name in required_containers(nginx_container)
     )
+    return remote_ok(user, host, key, checks)
 
 
 def ensure_middleware_images(*, user: str, host: str, key: Path) -> None:
@@ -535,7 +534,7 @@ def bootstrap_stack(
         doing="启动 mysql / redis / rabbitmq / minio / go-judge",
     )
     wait_mysql_healthy(user=user, host=host, key=key)
-    log.info("数据库不会由本脚本导入；如为空请先手动导入 sql/create_tables.sql，否则后端健康检查会失败")
+    log.info("数据库不会由本脚本处理；如为空请先自行导入建表 SQL，否则后端健康检查会失败")
     remote_run(
         user,
         host,
@@ -644,8 +643,8 @@ def deploy_backend(*, user: str, host: str, key: Path, remote_dir: str) -> None:
         user,
         host,
         key,
-        f"cd {remote_dir} && ./scripts/deploy-backend.sh --skip-load",
-        doing=f"在 {remote_dir} 执行 ./scripts/deploy-backend.sh --skip-load",
+        f"cd {remote_dir} && ./scripts/deploy-backend.sh",
+        doing=f"在 {remote_dir} 执行 ./scripts/deploy-backend.sh（脚本内先 docker load）",
     )
     log.done(msg="后端蓝绿更新完成，容器仍是 vnollx")
 
