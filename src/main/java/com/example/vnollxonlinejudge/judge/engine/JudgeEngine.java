@@ -154,6 +154,9 @@ public class JudgeEngine {
             return result;
         }
 
+        // 样例运行成功：先标记为答案正确，后续只有输出比对失败才会改写状态
+        result.setStatus(JudgeStatuses.ACCEPTED);
+
         String actual = OutputComparator.normalizeLineEndings(run.stdout());
         result.getFiles().setStdout(actual);
         result.setCaseInput(JudgeSupport.truncate(inputText, 200));

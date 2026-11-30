@@ -160,7 +160,7 @@ const CompetitionSubmissions: React.FC = () => {
                   onChange={setStatus}
                   className="w-36"
                   allowClear
-                  dropdownWidth={144}
+                  dropdownWidth={176}
                   options={statusOptions}
                 />
                 <Select
@@ -169,7 +169,7 @@ const CompetitionSubmissions: React.FC = () => {
                   onChange={setLanguage}
                   className="w-36"
                   allowClear
-                  dropdownWidth={144}
+                  dropdownWidth={160}
                   options={languageOptions}
                 />
                 <Button

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { competitionApi, dictApi, submissionApi } from '@/lib';
 import { isAuthenticated } from '@/utils/auth';
+import { renderLanguageFilterLabel, renderStatusFilterLabel } from '@/constants/filter-options';
 import { useCompetitionFirstBloodWebSocket } from '@/hooks/competition/useCompetitionFirstBloodWebSocket';
 
 export interface Competition {
@@ -45,8 +46,8 @@ export const useCompetitionSubmissions = () => {
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState<string | null>(null);
   const [language, setLanguage] = useState<string | null>(null);
-  const [statusOptions, setStatusOptions] = useState<{ value: string; label: string }[]>([]);
-  const [languageOptions, setLanguageOptions] = useState<{ value: string; label: string }[]>([]);
+  const [statusOptions, setStatusOptions] = useState<{ value: string; label: ReactNode }[]>([]);
+  const [languageOptions, setLanguageOptions] = useState<{ value: string; label: ReactNode }[]>([]);
   useCompetitionFirstBloodWebSocket(id, passwordVerified);
 
   const pageSize = COMPETITION_SUBMISSIONS_PAGE_SIZE;
@@ -58,10 +59,20 @@ export const useCompetitionSubmissions = () => {
         dictApi.listData<DictData[]>('SUBMIT_LANGUAGE'),
       ]);
       if (statusRes.code === 200) {
-        setStatusOptions(((statusRes.data || []) as DictData[]).map((item) => ({ value: item.dictValue, label: item.dictLabel })));
+        setStatusOptions(
+          ((statusRes.data || []) as DictData[]).map((item) => ({
+            value: item.dictValue,
+            label: renderStatusFilterLabel(item.dictLabel),
+          })),
+        );
       }
       if (languageRes.code === 200) {
-        setLanguageOptions(((languageRes.data || []) as DictData[]).map((item) => ({ value: item.dictLabel, label: item.dictLabel })));
+        setLanguageOptions(
+          ((languageRes.data || []) as DictData[]).map((item) => ({
+            value: item.dictLabel,
+            label: renderLanguageFilterLabel(item.dictLabel),
+          })),
+        );
       }
     } catch (error) {
       console.error('加载提交筛选字典失败:', error);

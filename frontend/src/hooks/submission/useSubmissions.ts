@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { dictApi, submissionApi, userApi } from '@/lib';
 import { isAuthenticated, getUserInfo, setUserInfo } from '@/utils/auth';
+import { renderLanguageFilterLabel, renderStatusFilterLabel } from '@/constants/filter-options';
 import { useJudgeWebSocket } from '@/hooks/judge/useJudgeWebSocket';
 import type { ApiResponse, JudgeMessage } from '@/types';
 
@@ -39,8 +40,8 @@ export const useSubmissions = () => {
   const [problemId, setProblemId] = useState('');
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [language, setLanguage] = useState<string | undefined>(undefined);
-  const [statusOptions, setStatusOptions] = useState<{ value: string; label: string }[]>([]);
-  const [languageOptions, setLanguageOptions] = useState<{ value: string; label: string }[]>([]);
+  const [statusOptions, setStatusOptions] = useState<{ value: string; label: ReactNode }[]>([]);
+  const [languageOptions, setLanguageOptions] = useState<{ value: string; label: ReactNode }[]>([]);
   const [onlyMine, setOnlyMine] = useState(false);
   const [codeModalVisible, setCodeModalVisible] = useState(false);
   const [currentSubmission, setCurrentSubmission] = useState<Submission | null>(null);
@@ -90,11 +91,19 @@ export const useSubmissions = () => {
         dictApi.listData<DictData[]>('SUBMIT_LANGUAGE') as Promise<ApiResponse<DictData[]>>,
       ]);
       if (statusRes.code === 200) {
-        setStatusOptions((statusRes.data || []).map((item) => ({ value: item.dictValue, label: item.dictLabel })));
+        setStatusOptions(
+          (statusRes.data || []).map((item) => ({
+            value: item.dictValue,
+            label: renderStatusFilterLabel(item.dictLabel),
+          })),
+        );
       }
       if (languageRes.code === 200) {
         setLanguageOptions(
-          (languageRes.data || []).map((item) => ({ value: item.dictLabel, label: item.dictLabel })),
+          (languageRes.data || []).map((item) => ({
+            value: item.dictLabel,
+            label: renderLanguageFilterLabel(item.dictLabel),
+          })),
         );
       }
     } catch (error) {

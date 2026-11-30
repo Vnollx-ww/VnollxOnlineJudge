@@ -1,6 +1,7 @@
 import { Download, Maximize2, Minimize2, Moon, RotateCcw, Sun, WrapText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Select from '../ui/select';
+import { renderLanguageFilterLabel } from '@/constants/filter-options';
 import { copyTextToClipboard } from '@/utils/clipboard';
 
 export interface OnlineIdeLanguageOption {
@@ -80,8 +81,11 @@ const OnlineIdeToolbar: React.FC<OnlineIdeToolbarProps> = ({
       <Select
         value={language}
         onChange={onLanguageChange}
-        className="w-36"
-        options={languageOptions.map((opt) => ({ value: opt.value, label: opt.label }))}
+        className="w-40"
+        options={languageOptions.map((opt) => ({
+          value: opt.value,
+          label: renderLanguageFilterLabel(opt.label, opt.value),
+        }))}
       />
       <Select
         value={String(settings.fontSize)}

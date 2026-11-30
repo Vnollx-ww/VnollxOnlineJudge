@@ -4,8 +4,9 @@ export type WorkbenchResultVariant = 'success' | 'info' | 'warning' | 'error';
 
 /** 把后端返回的评测状态映射到结果展示的颜色变体 */
 export function mapJudgeStatusToVariant(status: string): WorkbenchResultVariant {
-  if (status === '答案正确' || status === 'Accepted') return 'success';
-  if (status === '评测中' || status === '等待评测' || status === 'Judging' || status === 'Pending') return 'info';
+  if (status === '答案正确' || status === 'Accepted' || status === '测试完成') return 'success';
+  if (status === '评测中' || status === '等待评测' || status === '自测完成'
+    || status === 'Judging' || status === 'Pending') return 'info';
   return 'error';
 }
 

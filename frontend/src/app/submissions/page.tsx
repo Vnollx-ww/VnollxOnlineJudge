@@ -151,16 +151,16 @@ const Submissions: React.FC = () => {
                   onChange={setStatus}
                   className="w-40"
                   allowClear
-                  dropdownWidth={160}
+                  dropdownWidth={176}
                   options={statusOptions}
               />
               <Select
                   placeholder="语言"
                   value={language}
                   onChange={setLanguage}
-                  className="w-32"
+                  className="w-36"
                   allowClear
-                  dropdownWidth={128}
+                  dropdownWidth={160}
                   options={languageOptions}
               />
             </div>
