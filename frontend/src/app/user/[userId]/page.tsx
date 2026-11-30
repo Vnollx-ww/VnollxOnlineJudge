@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Spin, Tag, Avatar, Tooltip } from '@/components';
+import { Spin, Tag, Avatar, Tooltip, EmptyState } from '@/components';
 import { TrendingUp, Target, BarChart3, CheckCircle2 } from 'lucide-react';
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -44,8 +44,8 @@ const UserProfile: React.FC = () => {
       : 0;
 
   return (
-    <div className="min-h-full w-full p-6" style={{ backgroundColor: 'var(--gemini-bg)' }}>
-      <div className="w-full space-y-6">
+    <div className="flex min-h-[calc(100vh-3rem)] w-full flex-col p-6" style={{ backgroundColor: 'var(--gemini-bg)' }}>
+      <div className="flex w-full flex-1 flex-col space-y-6">
         {/* 用户信息卡片 - Gemini 风格 */}
         <div className="gemini-card">
           <div className="flex flex-wrap items-start justify-between gap-6">
@@ -232,19 +232,17 @@ const UserProfile: React.FC = () => {
               </>
             )}
             {!learningLoading && !learningData && (
-              <div className="text-center py-8" style={{ color: 'var(--gemini-text-disabled)' }}>暂无学习数据</div>
+              <EmptyState icon={<BarChart3 className="h-12 w-12" />} title="暂无学习数据" />
             )}
           </Spin>
           </div>
         )}
 
         {/* 已解决问题列表 - Gemini 风格 */}
-        <div className="gemini-card">
+        <div className="gemini-card flex flex-1 flex-col">
           <h3 className="mb-6 text-xl font-semibold" style={{ color: 'var(--gemini-text-primary)' }}>已解决问题列表</h3>
           {solvedProblems.length === 0 ? (
-            <div className="py-12 text-center">
-              <span style={{ color: 'var(--gemini-text-tertiary)' }}>暂无已解决问题</span>
-            </div>
+            <EmptyState icon={<CheckCircle2 className="h-12 w-12" />} title="暂无已解决问题" />
           ) : (
             <div className="flex flex-wrap gap-3">
               {solvedProblems.map((problem) => (

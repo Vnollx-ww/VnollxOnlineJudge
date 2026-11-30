@@ -39,7 +39,7 @@ function TabsRoot<T extends string = string>({ activeKey, defaultActiveKey, onCh
 
   return (
     <div className={className}>
-      <div className={`flex gap-2 rounded-full bg-slate-100 p-1 ${centered ? 'justify-center' : ''}`}>
+      <div className={`flex items-center gap-6 border-b border-slate-200 ${centered ? 'justify-center' : ''}`}>
         {tabItems.map((item) => {
           const active = item.key === currentKey;
           return (
@@ -47,10 +47,10 @@ function TabsRoot<T extends string = string>({ activeKey, defaultActiveKey, onCh
               key={item.key}
               type="button"
               onClick={() => handleChange(item.key)}
-              className={`rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200 ${
+              className={`-mb-px border-b-2 px-1 py-2 text-sm font-medium transition-colors duration-200 ${
                 active
-                  ? 'bg-white text-blue-700 shadow-sm shadow-slate-200'
-                  : 'text-slate-500 hover:bg-white/60 hover:text-slate-800'
+                  ? 'border-blue-600 text-blue-700'
+                  : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
               }`}
             >
               {item.label}
@@ -58,7 +58,7 @@ function TabsRoot<T extends string = string>({ activeKey, defaultActiveKey, onCh
           );
         })}
       </div>
-      <div className={contentClassName}>{activeItem?.children}</div>
+      <div className={`mt-3 ${contentClassName}`}>{activeItem?.children}</div>
     </div>
   );
 }
@@ -69,6 +69,7 @@ interface TabPanelProps<T extends string = string> {
   children?: ReactNode;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function TabPanel<T extends string = string>(_: TabPanelProps<T>) {
   return null;
 }

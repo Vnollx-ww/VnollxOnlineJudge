@@ -80,7 +80,7 @@ const MarkdownEditor: React.FC<{
     return DOMPurify.sanitize(marked.parse(withLatex) as string);
   }, []);
 
-  const minHeightPx = Math.max(96, rows * 24);
+  const panelHeightPx = Math.max(160, rows * 24 + 32);
 
   return (
     <Tabs activeKey={activeTab} onChange={setActiveTab}>
@@ -90,12 +90,13 @@ const MarkdownEditor: React.FC<{
           onChange={onChange}
           rows={rows}
           placeholder={placeholder || '支持 Markdown 格式'}
+          style={{ height: panelHeightPx }}
         />
       </Tabs.Panel>
       <Tabs.Panel id="preview" label={<span className="flex items-center gap-1"><Eye className="w-3 h-3" /> 预览</span>}>
         <div
           className={`${markdownEditorSurfaceClass} markdown-body overflow-auto cursor-default select-text resize-none`}
-          style={{ minHeight: minHeightPx }}
+          style={{ height: panelHeightPx }}
           role="document"
           aria-label="Markdown 预览（只读）"
           dangerouslySetInnerHTML={{ __html: renderMarkdown(value || '') }}
