@@ -51,6 +51,8 @@ public abstract class OutputCompareMode implements JudgeMode {
             result.setPassCount(index);
             index++;
         }
+        // 所有测试点通过：显式标记 AC，避免 status 为 null 被前端显示为“未知状态”
+        result.setStatus(JudgeStatuses.ACCEPTED);
         return result;
     }
 }

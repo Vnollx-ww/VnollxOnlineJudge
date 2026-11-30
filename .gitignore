@@ -21,6 +21,7 @@ target/
 .env.prod
 application-local.yml
 application-prod.yml
+docker-compose.yml
 ### NetBeans ###
 /nbproject/private/
 /nbbuild/

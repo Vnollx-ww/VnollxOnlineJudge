@@ -79,7 +79,8 @@ public class JudgeDataService {
         Path tempDir = null;
         try {
             Files.createDirectories(dataDir.getParent());
-            tempDir = Files.createTempDirectory("judge-data-");
+            // 临时目录必须与目标同卷：Windows 下 Files.move 不支持跨盘移动非空目录
+            tempDir = Files.createTempDirectory(dataDir.getParent(), "judge-data-");
             Path zipPath = tempDir.resolve("data.zip");
             try (InputStream in = minioClient.getObject(GetObjectArgs.builder()
                     .bucket(config.getMinioBucket())

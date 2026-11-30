@@ -144,6 +144,10 @@ export {
 export { default as BalloonIcon } from './common/balloon-icon';
 export type { BalloonIconProps } from './common/balloon-icon';
 
+// Problem Examples (题目示例输入/输出卡片)
+export { default as ProblemExamples } from './problem/problem-examples';
+export type { ProblemExample } from './problem/problem-examples';
+
 // Workbench Result View (inline, borderless)
 export { default as WorkbenchResult, mapJudgeStatusToVariant } from './editor/workbench-result';
 export type {

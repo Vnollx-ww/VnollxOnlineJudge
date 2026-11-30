@@ -9,13 +9,12 @@ import {
   BookOpen,
   Edit,
   Minimize2,
-  Copy,
   History,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
-import { CodeEditor, OnlineIdeToolbar, ProblemWorkbench, SubmissionCodeBlock, WorkbenchResult } from '@/components';
+import { CodeEditor, OnlineIdeToolbar, ProblemExamples, ProblemWorkbench, SubmissionCodeBlock, WorkbenchResult } from '@/components';
 import SuccessCelebration from '@/components/common/success-celebration';
 import {
   useProblemDetail,
@@ -84,7 +83,6 @@ const ProblemDetail: React.FC = () => {
     showCelebration,
     setShowCelebration,
     userInfo,
-    copyToClipboard,
     renderMarkdown,
   } = useProblemDetail();
   void id;
@@ -328,45 +326,7 @@ const ProblemDetail: React.FC = () => {
           dangerouslySetInnerHTML={{ __html: renderMarkdown(problem.outputFormat, '暂无输出格式说明') }}
         />
       </section>
-      {problem.examples?.length ? (
-        problem.examples.map((ex, idx) => (
-          <section key={idx} className="space-y-3">
-            <h2 className="text-base font-bold" style={{ color: 'var(--gemini-text-primary)' }}>示例 {idx + 1}</h2>
-            <div>
-              <div className="text-xs mb-1" style={{ color: 'var(--gemini-text-secondary)' }}>输入</div>
-              <div className="relative">
-                <pre className="rounded-xl p-3 pr-10 text-sm font-mono overflow-x-auto whitespace-pre-wrap border" style={{ backgroundColor: 'var(--gemini-bg)', borderColor: 'var(--gemini-border-light)', color: 'var(--gemini-text-primary)' }}>
-{ex.input || '暂无输入样例'}
-                </pre>
-                <button
-                  onClick={() => ex.input && copyToClipboard(ex.input, '输入样例')}
-                  className="absolute top-2 right-2 p-1 rounded-md transition-colors hover:bg-black/5"
-                  style={{ color: 'var(--gemini-text-secondary)' }}
-                  title="复制"
-                >
-                  <Copy className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            <div>
-              <div className="text-xs mb-1" style={{ color: 'var(--gemini-text-secondary)' }}>输出</div>
-              <div className="relative">
-                <pre className="rounded-xl p-3 pr-10 text-sm font-mono overflow-x-auto whitespace-pre-wrap border" style={{ backgroundColor: 'var(--gemini-bg)', borderColor: 'var(--gemini-border-light)', color: 'var(--gemini-text-primary)' }}>
-{ex.output || '暂无输出样例'}
-                </pre>
-                <button
-                  onClick={() => ex.output && copyToClipboard(ex.output, '输出样例')}
-                  className="absolute top-2 right-2 p-1 rounded-md transition-colors hover:bg-black/5"
-                  style={{ color: 'var(--gemini-text-secondary)' }}
-                  title="复制"
-                >
-                  <Copy className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </section>
-        ))
-      ) : null}
+      <ProblemExamples examples={problem.examples} />
       <section>
         <h2 className="text-base font-bold mb-2" style={{ color: 'var(--gemini-text-primary)' }}>提示</h2>
         <div

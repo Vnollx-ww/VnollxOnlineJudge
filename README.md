@@ -174,7 +174,7 @@ cd VnollxOnlineJudge
 
 2. **启动服务**
 ```bash
-# 使用 Docker Compose 一键启动后端及依赖（MySQL 主从、Redis、RabbitMQ、MinIO、Go-Judge）
+# 使用 Docker Compose 一键启动后端及依赖（MySQL、Redis、RabbitMQ、MinIO、Go-Judge）
 docker-compose up -d
 ```
 
@@ -271,11 +271,7 @@ spring:
       primary: master
       datasource:
         master:
-          url: jdbc:mysql://mysql-master:3308/vnollxonlinejudge
-          username: root
-          password: rootpassword
-        slave:
-          url: jdbc:mysql://mysql-slave:3309/vnollxonlinejudge
+          url: jdbc:mysql://mysql:3306/vnollxonlinejudge
           username: root
           password: rootpassword
 ```

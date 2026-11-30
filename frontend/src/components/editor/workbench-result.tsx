@@ -75,7 +75,7 @@ const WorkbenchResult: React.FC<Props> = ({ data }) => {
   return (
     <div className="flex flex-col gap-2 h-full min-h-0">
       {/* 状态总览：上方深底标题栏 + 下方浅底说明/错误日志 */}
-      <div className="flex-none rounded-md overflow-hidden" style={{ color: c.fg }}>
+      <div className="flex-none rounded-xl overflow-hidden" style={{ color: c.fg }}>
         <div
           className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2"
           style={{ backgroundColor: c.bgTop }}
@@ -162,22 +162,23 @@ const DiffSection: React.FC<DiffSectionProps> = ({ input, expected, actual }) =>
 const DiffRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className="flex items-start gap-3 flex-1 min-h-0">
     <span
-      className="flex-none text-xs pt-1.5"
+      className="flex-none text-xs font-medium pt-2"
       style={{ width: LABEL_WIDTH, color: 'var(--gemini-text-secondary, #6b7280)' }}
     >
       {label}
     </span>
-    <textarea
-      readOnly
-      value={value}
-      className="flex-auto rounded-md font-mono text-xs px-2 py-1.5 min-h-0 h-full"
+    <pre
+      className="flex-auto m-0 min-h-0 h-full overflow-auto rounded-xl border px-3 py-2 font-mono text-xs leading-5 whitespace-pre-wrap break-words"
       style={{
-        backgroundColor: 'var(--gemini-bg, #f7f8fa)',
-        border: '1px solid var(--gemini-border-light, #e5e7eb)',
-        color: 'var(--gemini-text-primary, #1f2937)',
-        resize: 'none',
+        backgroundColor: 'var(--gemini-surface, #ffffff)',
+        borderColor: 'var(--gemini-border-light, #e5e7eb)',
+        color: value.trim()
+          ? 'var(--gemini-text-primary, #1f2937)'
+          : 'var(--gemini-text-disabled, #9aa0a6)',
       }}
-    />
+    >
+      {value.trim() ? value : '（空）'}
+    </pre>
   </div>
 );
 

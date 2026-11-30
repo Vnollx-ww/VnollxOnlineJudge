@@ -1,14 +1,12 @@
 import { createPortal } from 'react-dom';
-import toast from 'react-hot-toast';
 import { Card, Table, Tag, Avatar, Modal, Button, Space, Spin, Divider, Popconfirm, Drawer, LoadingState } from '@/components';
 import { JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badge';
 import PagePagination from '@/components/common/page-pagination';
-import { ArrowLeft, MessageSquare, History, Minimize2, Copy, Trophy, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, MessageSquare, History, Minimize2, Trophy, CheckCircle2 } from 'lucide-react';
 import dayjs from 'dayjs';
 import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
-import { copyTextToClipboard } from '@/utils/clipboard';
-import { CodeEditor, Input, OnlineIdeToolbar, ProblemWorkbench, Select, SubmissionCodeBlock, WorkbenchResult } from '@/components';
+import { CodeEditor, Input, OnlineIdeToolbar, ProblemExamples, ProblemWorkbench, Select, SubmissionCodeBlock, WorkbenchResult } from '@/components';
 import SuccessCelebration from '@/components/common/success-celebration';
 import { useCompetitionProblemDetail, type Submission, type Comment } from '@/hooks/competition/useCompetitionProblemDetail';
 
@@ -335,51 +333,7 @@ const CompetitionProblemDetail: React.FC = () => {
           dangerouslySetInnerHTML={{ __html: renderMarkdown(problem.outputFormat || '', '暂无输出格式说明') }}
         />
       </section>
-      {problem.examples?.length ? (
-        problem.examples.map((ex, idx) => (
-          <section key={idx} className="space-y-3">
-            <h2 className="text-base font-bold" style={{ color: 'var(--gemini-text-primary)' }}>示例 {idx + 1}</h2>
-            <div>
-              <div className="text-xs mb-1" style={{ color: 'var(--gemini-text-secondary)' }}>输入</div>
-              <div className="relative">
-                <pre className="rounded-xl p-3 pr-10 text-sm font-mono overflow-x-auto whitespace-pre-wrap border" style={{ backgroundColor: 'var(--gemini-bg)', borderColor: 'var(--gemini-border-light)', color: 'var(--gemini-text-primary)' }}>
-{ex.input || '暂无输入样例'}
-                </pre>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<Copy className="w-4 h-4" />}
-                  className="!absolute !top-2 !right-2"
-                  onClick={async () => {
-                    const ok = await copyTextToClipboard(ex.input || '');
-                    if (ok) toast.success('已复制输入样例');
-                    else toast.error('复制失败，请手动选择文本复制');
-                  }}
-                />
-              </div>
-            </div>
-            <div>
-              <div className="text-xs mb-1" style={{ color: 'var(--gemini-text-secondary)' }}>输出</div>
-              <div className="relative">
-                <pre className="rounded-xl p-3 pr-10 text-sm font-mono overflow-x-auto whitespace-pre-wrap border" style={{ backgroundColor: 'var(--gemini-bg)', borderColor: 'var(--gemini-border-light)', color: 'var(--gemini-text-primary)' }}>
-{ex.output || '暂无输出样例'}
-                </pre>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<Copy className="w-4 h-4" />}
-                  className="!absolute !top-2 !right-2"
-                  onClick={async () => {
-                    const ok = await copyTextToClipboard(ex.output || '');
-                    if (ok) toast.success('已复制输出样例');
-                    else toast.error('复制失败，请手动选择文本复制');
-                  }}
-                />
-              </div>
-            </div>
-          </section>
-        ))
-      ) : null}
+      <ProblemExamples examples={problem.examples} />
       {problem.hint && (
         <section>
           <h2 className="text-base font-bold mb-2" style={{ color: 'var(--gemini-text-primary)' }}>提示</h2>
