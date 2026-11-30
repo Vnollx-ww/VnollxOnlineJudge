@@ -26,8 +26,6 @@ public class PermissionCode {
     public static final String COMPETITION_UPDATE = "competition:update";
     public static final String COMPETITION_DELETE = "competition:delete";
     public static final String COMPETITION_MANAGE = "competition:manage";
-    public static final String COMPETITION_ANTI_CHEAT_VIEW = "competition:anti_cheat_view";
-    public static final String COMPETITION_ANTI_CHEAT_REVIEW = "competition:anti_cheat_review";
     
     // ==================== 练习管理权限 ====================
     public static final String PRACTICE_VIEW = "practice:view";
@@ -61,7 +59,6 @@ public class PermissionCode {
     public static final String NOTIFICATION_DELETE = "notification:delete";
     
     // ==================== 社交功能权限 ====================
-    public static final String FRIEND_USE = "friend:use";
     public static final String COMMENT_CREATE = "comment:create";
     public static final String COMMENT_DELETE = "comment:delete";
     

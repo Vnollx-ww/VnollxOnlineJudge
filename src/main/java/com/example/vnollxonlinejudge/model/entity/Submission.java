@@ -17,8 +17,8 @@ public class Submission {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    @Column(name = "cid")
-    private Long cid;
+    @Column(name = "competition_id")
+    private Long competitionId;
 
     @Column(name = "user_name")
     private String userName;
@@ -38,14 +38,14 @@ public class Submission {
     private Long time;
     private Long memory;
 
-    @Column(name = "uid")
-    private Long uid;
+    @Column(name = "user_id")
+    private Long userId;
 
     @Column(name = "team_id")
     private Long teamId;
 
-    @Column(name = "pid")
-    private Long pid;
+    @Column(name = "problem_id")
+    private Long problemId;
     @Column(name = "snowflake_id")
     private Long snowflakeId;
 

@@ -13,7 +13,7 @@ import CompetitionsPage from './competitions/page';
 import CompetitionDetailPage from './competition/[id]/page';
 import CompetitionRanklistPage from './competition/[id]/ranklist/page';
 import CompetitionSubmissionsPage from './competition/[id]/submissions/page';
-import CompetitionProblemDetailPage from './competition/[cid]/problem/[id]/page';
+import CompetitionProblemDetailPage from './competition/[competitionId]/problem/[id]/page';
 import PracticesPage from './practices/page';
 import PracticeDetailPage from './practice/[id]/page';
 import SolutionListPage from './problem/[problemId]/solutions/page';
@@ -22,7 +22,6 @@ import SolutionPublishPage from './problem/[problemId]/solutions/publish/page';
 import SolutionsPage from './solutions/page';
 import SettingsPage from './settings/page';
 import UserProfilePage from './user/[userId]/page';
-import FriendsPage from './friends/page';
 import NotificationsPage from './notifications/page';
 import NotificationDetailPage from './notification/[id]/page';
 import AboutPage from './about/page';
@@ -48,7 +47,7 @@ export default function AppRoutes() {
               <Route path="/competitions" element={<CompetitionsPage />} />
               <Route path="/competition/:id" element={<CompetitionDetailPage />} />
               <Route path="/competition/:id/submissions" element={<CompetitionSubmissionsPage />} />
-              <Route path="/competition/:cid/problem/:id" element={<CompetitionProblemDetailPage />} />
+              <Route path="/competition/:competitionId/problem/:id" element={<CompetitionProblemDetailPage />} />
               <Route path="/practices" element={<PracticesPage />} />
               <Route path="/practice/:id" element={<PracticeDetailPage />} />
               <Route path="/problem/:problemId/solutions" element={<SolutionListPage />} />
@@ -57,7 +56,6 @@ export default function AppRoutes() {
               <Route path="/solutions" element={<SolutionsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/user/:userId" element={<UserProfilePage />} />
-              <Route path="/friends" element={<FriendsPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/notification/:id" element={<NotificationDetailPage />} />
               <Route path="/about" element={<AboutPage />} />

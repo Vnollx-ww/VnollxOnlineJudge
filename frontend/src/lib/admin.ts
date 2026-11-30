@@ -30,6 +30,7 @@ export const adminRoleApi = {
 
 export const adminSolveApi = {
   list: <T = unknown>(params?: Record<string, unknown>) => api.get<T>('/admin/solve/list', { params }),
+  count: <T = unknown>(params?: Record<string, unknown>) => api.get<T>('/admin/solve/count', { params }),
   delete: <T = unknown>(id: number) => api.delete<T>(`/admin/solve/${id}`),
   audit: <T = unknown>(id: number, status: number) => api.put<T>(`/admin/solve/${id}/status`, null, { params: { status } }),
 };
@@ -43,7 +44,7 @@ export const adminStatisticsApi = {
 export const adminProblemApi = {
   list: <T = unknown>(params?: Record<string, unknown>) => api.get<T>('/admin/problem/list', { params }),
   count: (params?: Record<string, unknown>) => api.get<number>('/admin/problem/count', { params }),
-  examples: <T = unknown>(pid: string | number) => api.get<T>('/admin/problem/examples', { params: { pid } }),
+  examples: <T = unknown>(problemId: string | number) => api.get<T>('/admin/problem/examples', { params: { problemId } }),
   delete: <T = unknown>(id: string | number) => api.delete<T>(`/admin/problem/delete/${id}`),
   add: <T = unknown>(payload: FormData) => api.post<T>('/admin/problem/create', payload, { headers: { 'Content-Type': 'multipart/form-data' } }),
   update: <T = unknown>(payload: FormData) => api.put<T>('/admin/problem/update', payload, { headers: { 'Content-Type': 'multipart/form-data' } }),
@@ -67,14 +68,14 @@ export const adminCompetitionApi = {
   create: <T = unknown>(payload: Record<string, unknown>) => api.post<T>('/admin/competition/create', payload),
   update: <T = unknown>(payload: Record<string, unknown>) => api.put<T>('/admin/competition/update', payload),
   delete: <T = unknown>(id: string | number) => api.delete<T>(`/admin/competition/delete/${id}`),
-  problems: <T = unknown>(cid: string | number) => api.get<T>(`/admin/competition/${cid}/problems`),
+  problems: <T = unknown>(competitionId: string | number) => api.get<T>(`/admin/competition/${competitionId}/problems`),
   allProblems: <T = unknown>() => api.get<T>('/admin/competition/problems'),
-  addProblems: <T = unknown>(cid: string | number, pids: string[]) => api.post<T>('/admin/competition/add/problems/batch', { cid: cid.toString(), pids }),
-  deleteProblem: <T = unknown>(cid: string | number, pid: string | number) => api.delete<T>(`/admin/competition/${cid}/problems/${pid}`),
-  updateProblemOrder: <T = unknown>(cid: string | number, problemIds: (string | number)[]) => api.put<T>(`/admin/competition/${cid}/problems/order`, { cid, problemIds }),
-  teams: <T = unknown>(cid: string | number) => api.get<T>(`/admin/competition/${cid}/teams`),
-  saveTeam: <T = unknown>(cid: string | number, payload: Record<string, unknown>) => api.post<T>(`/admin/competition/${cid}/teams`, payload),
-  importTeams: <T = unknown>(cid: string | number, payload: FormData) => api.post<T>(`/admin/competition/${cid}/teams/import/excel`, payload),
+  addProblems: <T = unknown>(competitionId: string | number, problemIds: string[]) => api.post<T>('/admin/competition/add/problems/batch', { competitionId: competitionId.toString(), problemIds }),
+  deleteProblem: <T = unknown>(competitionId: string | number, problemId: string | number) => api.delete<T>(`/admin/competition/${competitionId}/problems/${problemId}`),
+  updateProblemOrder: <T = unknown>(competitionId: string | number, problemIds: (string | number)[]) => api.put<T>(`/admin/competition/${competitionId}/problems/order`, { competitionId, problemIds }),
+  teams: <T = unknown>(competitionId: string | number) => api.get<T>(`/admin/competition/${competitionId}/teams`),
+  saveTeam: <T = unknown>(competitionId: string | number, payload: Record<string, unknown>) => api.post<T>(`/admin/competition/${competitionId}/teams`, payload),
+  importTeams: <T = unknown>(competitionId: string | number, payload: FormData) => api.post<T>(`/admin/competition/${competitionId}/teams/import/excel`, payload),
   deleteTeam: <T = unknown>(teamId: string | number) => api.delete<T>(`/admin/competition/teams/${teamId}`),
 };
 
@@ -89,14 +90,4 @@ export const adminDictApi = {
 
 export const adminNotificationApi = {
   send: <T = unknown>(payload: Record<string, unknown>) => api.post<T>('/admin/notification/send', payload),
-  update: <T = unknown>(id: string | number, payload: Record<string, unknown>) => api.put<T>(`/admin/notification/update/${id}`, payload),
-  searchUsers: <T = unknown>(params?: Record<string, unknown>) => api.get<T>('/admin/user/list', { params }),
-};
-
-export const adminAntiCheatApi = {
-  summaries: <T = unknown>(competitionId: string | number, params?: Record<string, unknown>) => api.get<T>(`/admin/competition/${competitionId}/anti-cheat/summaries`, { params }),
-  statistics: <T = unknown>(competitionId: string | number) => api.get<T>(`/admin/competition/${competitionId}/anti-cheat/statistics`),
-  userDetail: <T = unknown>(competitionId: string | number, uid: string | number) => api.get<T>(`/admin/competition/${competitionId}/anti-cheat/users/${uid}`),
-  review: <T = unknown>(competitionId: string | number, userId: string | number, payload: Record<string, unknown>) => api.put<T>(`/admin/competition/${competitionId}/anti-cheat/users/${userId}/review`, payload),
-  export: <T = unknown>(competitionId: string | number, params?: Record<string, unknown>) => api.get<T>(`/admin/competition/${competitionId}/anti-cheat/export`, { params }),
 };

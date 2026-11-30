@@ -1,5 +1,9 @@
 # Vnollx Judge Agent
 
+> **已迁移**：评测逻辑已合并进 Java 后端（`src/main/java/com/example/vnollxonlinejudge/judge/`），
+> 后端直接按 `go-judge.endpoints[]` 调度多个 go-judge 节点。本目录仅保留作对照与回滚参考，
+> 默认不再部署。
+
 Judge Agent 是部署在 **每台评测机** 上的轻量服务。每台评测机同时部署：
 
 - **MinIO**：保存该评测机本地可读取的题目测试数据 zip 和 checker 源码。

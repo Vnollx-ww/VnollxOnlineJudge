@@ -6,6 +6,6 @@ import com.example.vnollxonlinejudge.model.vo.judge.JudgeResultVO;
 
 public interface JudgeService {
 
-    JudgeResultVO judgeSubmission(SubmitCodeDTO req,Long uid);
-    JudgeResultVO testSubmission(TestCodeDTO req, Long uid);
+    JudgeResultVO judgeSubmission(SubmitCodeDTO req,Long userId);
+    JudgeResultVO testSubmission(TestCodeDTO req, Long userId);
 }

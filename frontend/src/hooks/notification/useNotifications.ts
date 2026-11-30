@@ -24,7 +24,6 @@ export const useNotifications = () => {
   const [keyword, setKeyword] = useState('');
   const [total, setTotal] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const modalContextHolder = null;
   const messageApi = useMemo(
     () => ({
       success: (msg: string) => toast.success(msg),
@@ -34,7 +33,6 @@ export const useNotifications = () => {
     }),
     [],
   );
-  const messageContextHolder = null;
 
   const loadNotificationsRef = useRef<((page?: number, overrides?: Record<string, any>) => Promise<void>) | null>(null);
 
@@ -139,9 +137,11 @@ export const useNotifications = () => {
           await notificationApi.delete(id);
           messageApi.success('删除成功');
           dispatchNotificationUpdate();
-          setNotifications((current) => current.filter((item) => item.id !== id));
-          setTotal((current) => Math.max(0, current - 1));
-          if (notifications.length === 1 && currentPage > 1) setCurrentPage((page) => page - 1);
+          if (notifications.length === 1 && currentPage > 1) {
+            await loadNotifications(currentPage - 1);
+          } else {
+            await loadNotifications(currentPage);
+          }
         } catch (error) {
           console.error(error);
           messageApi.error('删除失败，请稍后重试');
@@ -182,8 +182,6 @@ export const useNotifications = () => {
     keyword,
     total,
     currentPage,
-    modalContextHolder,
-    messageContextHolder,
     loadNotifications,
     handleKeywordChange,
     handleStatusChange,

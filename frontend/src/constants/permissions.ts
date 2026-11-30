@@ -23,8 +23,6 @@ export const PermissionCode = {
   COMPETITION_UPDATE: 'competition:update',
   COMPETITION_DELETE: 'competition:delete',
   COMPETITION_MANAGE: 'competition:manage',
-  COMPETITION_ANTI_CHEAT_VIEW: 'competition:anti_cheat_view',
-  COMPETITION_ANTI_CHEAT_REVIEW: 'competition:anti_cheat_review',
 
   // 练习管理权限
   PRACTICE_VIEW: 'practice:view',
@@ -58,7 +56,6 @@ export const PermissionCode = {
   NOTIFICATION_DELETE: 'notification:delete',
 
   // 社交功能权限
-  FRIEND_USE: 'friend:use',
   COMMENT_CREATE: 'comment:create',
   COMMENT_DELETE: 'comment:delete',
 

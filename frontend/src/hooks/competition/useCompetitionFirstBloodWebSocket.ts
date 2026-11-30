@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
+import { wsTicketApi } from '@/lib';
+import { isAuthenticated } from '@/utils/auth';
 
 export interface CompetitionFirstBloodMessage {
   type: 'first_blood';
@@ -16,17 +18,44 @@ export const useCompetitionFirstBloodWebSocket = (competitionId?: string | numbe
   const shownMessagesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!enabled || !competitionId) return;
+    if (!enabled || !competitionId || !isAuthenticated()) return;
 
     let isCancelled = false;
+    let isConnecting = false;
     let currentWs: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
-    const connect = () => {
-      if (isCancelled) return;
+    const scheduleReconnect = () => {
+      if (isCancelled || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connect();
+      }, 3000);
+    };
+
+    const connect = async () => {
+      if (isCancelled || isConnecting) return;
+      isConnecting = true;
+
+      let ticket: string;
+      try {
+        const res = await wsTicketApi.create(competitionId);
+        if (res.code !== 200 || !res.data) throw new Error(res.msg || '签发 WebSocket 凭证失败');
+        ticket = res.data;
+      } catch {
+        isConnecting = false;
+        scheduleReconnect();
+        return;
+      }
+      if (isCancelled) {
+        isConnecting = false;
+        return;
+      }
+      isConnecting = false;
+
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws/competition/first-blood?cid=${competitionId}`;
+      const wsUrl = `${protocol}//${window.location.host}/ws/competition/first-blood?competitionId=${competitionId}&ticket=${encodeURIComponent(ticket)}`;
       const ws = new WebSocket(wsUrl);
       currentWs = ws;
       wsRef.current = ws;
@@ -72,7 +101,7 @@ export const useCompetitionFirstBloodWebSocket = (competitionId?: string | numbe
           clearInterval(heartbeatTimer);
           heartbeatTimer = null;
         }
-        reconnectTimer = setTimeout(connect, 3000);
+        scheduleReconnect();
       };
 
       ws.onerror = () => {
@@ -80,7 +109,7 @@ export const useCompetitionFirstBloodWebSocket = (competitionId?: string | numbe
       };
     };
 
-    connect();
+    void connect();
 
     return () => {
       isCancelled = true;

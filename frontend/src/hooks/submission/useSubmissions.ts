@@ -9,7 +9,7 @@ import type { ApiResponse, JudgeMessage } from '@/types';
 export interface Submission {
   id: number;
   snowflakeId: string;
-  pid: number;
+  problemId: number;
   problemName: string;
   userName: string;
   language: string;
@@ -47,6 +47,7 @@ export const useSubmissions = () => {
 
   const pageSize = SUBMISSIONS_PAGE_SIZE;
   const currentPageRef = useRef(currentPage);
+  const loadSubmissionsRef = useRef<((page: number) => Promise<void>) | null>(null);
 
   useEffect(() => {
     currentPageRef.current = currentPage;
@@ -74,7 +75,7 @@ export const useSubmissions = () => {
 
     if (wsMsg.status != null && wsMsg.status !== '评测中') {
       setTimeout(() => {
-        loadSubmissions(currentPageRef.current);
+        void loadSubmissionsRef.current?.(currentPageRef.current);
       }, 500);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,11 +105,11 @@ export const useSubmissions = () => {
   const loadSubmissions = async (page: number) => {
     setLoading(true);
     try {
-      let currentUid: string | null = null;
+      let currentUserId: string | null = null;
       if (onlyMine) {
         const userInfo = getUserInfo();
         if (userInfo?.id) {
-          currentUid = userInfo.id;
+          currentUserId = userInfo.id;
         } else {
           try {
             const res = (await userApi.getProfile<{ id: string; name: string; identity: string }>()) as ApiResponse<{
@@ -118,7 +119,7 @@ export const useSubmissions = () => {
             }>;
             if (res.code === 200) {
               setUserInfo({ id: res.data.id, name: res.data.name, identity: res.data.identity });
-              currentUid = res.data.id;
+              currentUserId = res.data.id;
             }
           } catch (e) {
             console.error('获取用户信息失败', e);
@@ -133,7 +134,7 @@ export const useSubmissions = () => {
       if (problemId) params.keyword = problemId;
       if (status) params.status = status;
       if (language) params.language = language;
-      if (currentUid) params.uid = currentUid;
+      if (currentUserId) params.userId = currentUserId;
 
       const data = (await submissionApi.list<Submission[]>(params)) as ApiResponse<Submission[]>;
       if (data.code === 200) setSubmissions(data.data || []);
@@ -142,7 +143,7 @@ export const useSubmissions = () => {
       if (problemId) countParams.keyword = problemId;
       if (status) countParams.status = status;
       if (language) countParams.language = language;
-      if (currentUid) countParams.uid = currentUid;
+      if (currentUserId) countParams.userId = currentUserId;
 
       const countData = (await submissionApi.count(countParams)) as ApiResponse<number>;
       if (countData.code === 200) setTotal(countData.data || 0);
@@ -153,6 +154,7 @@ export const useSubmissions = () => {
       setLoading(false);
     }
   };
+  loadSubmissionsRef.current = loadSubmissions;
 
   useEffect(() => {
     if (!isAuthenticated()) {

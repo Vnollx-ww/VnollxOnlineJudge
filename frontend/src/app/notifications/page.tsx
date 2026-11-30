@@ -16,8 +16,6 @@ const Notifications: React.FC = () => {
     keyword,
     total,
     currentPage,
-    modalContextHolder,
-    messageContextHolder,
     loadNotifications,
     handleKeywordChange,
     handleStatusChange,
@@ -66,8 +64,6 @@ const Notifications: React.FC = () => {
 
   return (
     <div className="min-h-full w-full p-6" style={{ backgroundColor: 'var(--gemini-bg)' }}>
-      {modalContextHolder}
-      {messageContextHolder}
       <div className="w-full">
         <div className="gemini-card">
           {/* Header - Gemini 风格 */}

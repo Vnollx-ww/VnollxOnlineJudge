@@ -17,57 +17,69 @@ import java.util.stream.Collectors;
 @Service
 public class UserSolvedProblemServiceImpl extends ServiceImpl<UserSolvedProblemMapper, UserSolvedProblem> implements UserSolvedProblemService {
     @Override
-    public void createUserSolveProblem(Long uid, Long pid, Long cid,String problemName) {
+    public void createUserSolveProblem(Long userId, Long problemId, Long competitionId,String problemName) {
         LambdaQueryWrapper<UserSolvedProblem> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(UserSolvedProblem::getUserId, uid)
-                .eq(UserSolvedProblem::getProblemId, pid)
-                .eq(UserSolvedProblem::getCompetitionId, cid);
+        wrapper.eq(UserSolvedProblem::getUserId, userId)
+                .eq(UserSolvedProblem::getProblemId, problemId)
+                .eq(UserSolvedProblem::getCompetitionId, competitionId);
 
         // 先检查是否已存在记录
         if (this.baseMapper.selectCount(wrapper) == 0) {
             UserSolvedProblem record = new UserSolvedProblem();
-            record.setUserId(uid);
-            record.setProblemId(pid);
-            record.setCompetitionId(cid);
+            record.setUserId(userId);
+            record.setProblemId(problemId);
+            record.setCompetitionId(competitionId);
             record.setProblemName(problemName);
             this.save(record);
         }
     }
 
     @Override
-    public List<UserSolvedProblem> getSolveProblem(Long uid) {
+    public boolean insertSolveRecordIfAbsent(Long userId, Long problemId, Long competitionId, String problemName) {
+        if (userId == null || problemId == null || competitionId == null) {
+            return false;
+        }
+        String name = problemName;
+        if (name != null && name.length() > 100) {
+            name = name.substring(0, 100);
+        }
+        return this.baseMapper.insertIgnore(userId, problemId, competitionId, name) == 1;
+    }
+
+    @Override
+    public List<UserSolvedProblem> getSolveProblem(Long userId) {
         LambdaQueryWrapper<UserSolvedProblem> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(UserSolvedProblem::getUserId, uid)
+        wrapper.eq(UserSolvedProblem::getUserId, userId)
                 .eq(UserSolvedProblem::getCompetitionId, 0);
         return this.list(wrapper);
     }
 
     @Override
-    public UserSolvedProblem judgeUserIsPass(Long pid, Long uid, Long cid) {
+    public UserSolvedProblem judgeUserIsPass(Long problemId, Long userId, Long competitionId) {
         LambdaQueryWrapper<UserSolvedProblem> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(UserSolvedProblem::getUserId, uid)
-                .eq(UserSolvedProblem::getProblemId, pid)
-                .eq(UserSolvedProblem::getCompetitionId, cid);
+        wrapper.eq(UserSolvedProblem::getUserId, userId)
+                .eq(UserSolvedProblem::getProblemId, problemId)
+                .eq(UserSolvedProblem::getCompetitionId, competitionId);
         return this.getOne(wrapper);
     }
 
     @Override
-    public Set<Long> getSolvedProblemIdsInCompetition(Long uid, Long cid) {
-        if (uid == null) {
+    public Set<Long> getSolvedProblemIdsInCompetition(Long userId, Long competitionId) {
+        if (userId == null) {
             return new HashSet<>();
         }
         LambdaQueryWrapper<UserSolvedProblem> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(UserSolvedProblem::getUserId, uid)
-                .eq(UserSolvedProblem::getCompetitionId, cid);
+        wrapper.eq(UserSolvedProblem::getUserId, userId)
+                .eq(UserSolvedProblem::getCompetitionId, competitionId);
         return this.list(wrapper).stream()
                 .map(UserSolvedProblem::getProblemId)
                 .collect(Collectors.toSet());
     }
 
     @Override
-    public void deleteCompetition(Long cid) {
+    public void deleteCompetition(Long competitionId) {
         QueryWrapper<UserSolvedProblem> wrapper=new QueryWrapper<>();
-        wrapper.eq("competition_id",cid);
+        wrapper.eq("competition_id",competitionId);
         this.remove(wrapper);
     }
 }

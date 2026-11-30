@@ -4,6 +4,6 @@ import lombok.Data;
 
 @Data
 public class AdminAddProblemDTO {
-    private String pid;
-    private String cid;
+    private String problemId;
+    private String competitionId;
 }

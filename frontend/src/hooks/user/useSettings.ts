@@ -94,7 +94,6 @@ export const useSettings = () => {
     const values = profileForm;
     try {
       const formData = new FormData();
-      formData.append('email', user!.email);
       formData.append('name', values.name);
       formData.append('option', 'name');
       formData.append('signature', values.signature);
@@ -133,7 +132,6 @@ export const useSettings = () => {
     try {
       const data = await userApi.updateProfile({
         email: values.newEmail,
-        name: user!.name,
         option: 'email',
         verifyCode: values.verifyCode,
       });
@@ -221,8 +219,6 @@ export const useSettings = () => {
     try {
       const formData = new FormData();
       formData.append('avatar', file as File);
-      formData.append('email', user!.email);
-      formData.append('name', user!.name);
       formData.append('option', 'avatar');
       formData.append('signature', user!.signature || '');
       formData.append('verifyCode', '');

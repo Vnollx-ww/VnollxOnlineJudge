@@ -7,6 +7,7 @@ import { JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badg
 import { Table, Empty, Spin, Modal } from '@/components';
 import PagePagination from '@/components/common/page-pagination';
 import { useCompetitionSubmissions, type Submission } from '@/hooks/competition/useCompetitionSubmissions';
+import { formatDateTime } from '@/utils/date';
 
 const CompetitionSubmissions: React.FC = () => {
   const {
@@ -34,10 +35,7 @@ const CompetitionSubmissions: React.FC = () => {
   } = useCompetitionSubmissions();
 
 
-  const formatTime = (timeStr: string) => {
-    if (!timeStr) return '-';
-    return new Date(timeStr).toLocaleString('zh-CN');
-  };
+  const formatTime = (timeStr: string) => formatDateTime(timeStr);
 
   const columns = [
     {
@@ -51,7 +49,7 @@ const CompetitionSubmissions: React.FC = () => {
       key: 'problem',
       render: (_: any, record: Submission) => (
         <Link
-          to={`/competition/${id}/problem/${record.pid}`}
+          to={`/competition/${id}/problem/${record.problemId}`}
           className="font-normal transition-colors hover:underline"
           style={{ color: 'var(--gemini-text-primary)' }}
           onMouseEnter={(event) => {
@@ -61,7 +59,7 @@ const CompetitionSubmissions: React.FC = () => {
             event.currentTarget.style.color = 'var(--gemini-text-primary)';
           }}
         >
-          #{record.pid} - {record.problemName || '未知题目'}
+          #{record.problemId} - {record.problemName || '未知题目'}
         </Link>
       ),
     },

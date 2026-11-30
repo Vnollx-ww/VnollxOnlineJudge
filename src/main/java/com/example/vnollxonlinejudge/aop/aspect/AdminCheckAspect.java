@@ -25,8 +25,8 @@ public class AdminCheckAspect {
         // 从请求属性中获取身份信息
         String identity = (String) request.getAttribute("identity");
 
-        // 检查身份
-        if (identity == null || identity.trim().isEmpty() || identity.equals("USER")) {
+        // 检查身份：仅管理员/超管/教师可进入管理端接口，细粒度权限仍由 @RequirePermission 校验
+        if (!"ADMIN".equals(identity) && !"SUPER_ADMIN".equals(identity) && !"TEACHER".equals(identity)) {
             throw new PermissionDeniedException("权限不足，需要管理员权限");
         }
     }

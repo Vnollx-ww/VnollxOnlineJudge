@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.vnollxonlinejudge.convert.CommentConvert;
+import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.mapper.CommentMapper;
 import com.example.vnollxonlinejudge.mapper.UserMapper;
 import com.example.vnollxonlinejudge.model.dto.comment.PublishCommentDTO;
@@ -13,15 +14,12 @@ import com.example.vnollxonlinejudge.model.entity.User;
 import com.example.vnollxonlinejudge.model.vo.comment.CommentInfoVO;
 import com.example.vnollxonlinejudge.producer.NotificationProducer;
 import com.example.vnollxonlinejudge.service.CommentService;
-import com.example.vnollxonlinejudge.service.ProblemService;
-import lombok.RequiredArgsConstructor;
-import lombok.Setter;
+import com.example.vnollxonlinejudge.utils.DateTimeUtils;
+import com.example.vnollxonlinejudge.utils.UserContextHolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Service
@@ -42,55 +40,73 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
 
     @Override
     @Transactional
-    public CommentInfoVO publishComment(PublishCommentDTO dto,Long uid) {
-        Comment comment = commentConvert.toEntity(dto, uid);
-        this.save(comment);
-        CommentInfoVO commentInfoVO = new CommentInfoVO(comment);
-        User user = userMapper.selectById(uid);
-        if (user != null) {
-            commentInfoVO.setUserAvatar(user.getAvatar());
+    public CommentInfoVO publishComment(PublishCommentDTO dto,Long userId) {
+        if (dto.getProblemId() == null || dto.getContent() == null || dto.getContent().isBlank()) {
+            throw new BusinessException("评论内容不能为空");
         }
-        if (comment.getParentId() != null && comment.getParentId() != 0) {
-            Comment parent = this.getById(comment.getParentId());
-            if (parent != null) {
-                commentInfoVO.setParentUsername(parent.getUsername());
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+
+        Comment parent = null;
+        if (dto.getParentId() != null && dto.getParentId() != 0) {
+            parent = this.getById(dto.getParentId());
+            if (parent == null || !Objects.equals(parent.getProblemId(), dto.getProblemId())) {
+                throw new BusinessException("回复的评论不存在");
             }
         }
 
-        if (dto.getReceiveUserId()==null||dto.getReceiveUserId()==0||Objects.equals(uid, dto.getReceiveUserId()))return commentInfoVO;
+        Comment comment = Comment.builder()
+                .problemId(dto.getProblemId())
+                .parentId(dto.getParentId())
+                .content(dto.getContent())
+                .userId(userId)
+                .username(user.getName())
+                .createTime(DateTimeUtils.nowString())
+                .build();
+        this.save(comment);
 
-        Instant now = Instant.now();
-        DateTimeFormatter formatter = DateTimeFormatter.ISO_INSTANT;
-        String formatted = formatter.format(now);
-        String description = String.format("%s 在问题 #%s 中回复了你：%s",
-                dto.getUsername(),
-                dto.getProblemId(),
-                dto.getContent()
-        );
+        CommentInfoVO commentInfoVO = new CommentInfoVO(comment);
+        commentInfoVO.setUserAvatar(user.getAvatar());
+        if (parent != null) {
+            commentInfoVO.setParentUsername(parent.getUsername());
+        }
+
+        Long receiveUserId = parent == null ? null : parent.getUserId();
+        if (receiveUserId == null || receiveUserId == 0 || Objects.equals(userId, receiveUserId)) {
+            return commentInfoVO;
+        }
+
         Notification notification = Notification.builder()
                 .title("回复通知")
-                .description(description)
-                .createTime(formatted)
-                .uid(dto.getReceiveUserId())
+                .description(String.format("%s 在问题 #%s 中回复了你：%s",
+                        user.getName(), dto.getProblemId(), dto.getContent()))
+                .createTime(DateTimeUtils.nowString())
+                .userId(receiveUserId)
+                .commentId(comment.getId())
                 .build();
-        QueryWrapper<Comment> wrapper=new QueryWrapper<>();
-        wrapper.eq("create_time",dto.getCreateTime());
-        Comment newComment=this.getOne(wrapper);
-        notification.setCommentId(newComment.getId());
         notificationProducer.sendNotification(notification);
         return commentInfoVO;
     }
 
     @Override
-    public void deleteComment(Long id) {
+    public void deleteComment(Long id, Long userId) {
+        Comment comment = this.getById(id);
+        if (comment == null) {
+            throw new BusinessException("评论不存在或已被删除");
+        }
+        if (!Objects.equals(comment.getUserId(), userId) && !UserContextHolder.isAdmin()) {
+            throw new BusinessException("无权删除该评论");
+        }
         this.baseMapper.deleteById(id);
     }
 
     @Override
-    public List<CommentInfoVO> getCommentList(Long pid) {
+    public List<CommentInfoVO> getCommentList(Long problemId) {
         // 查询该问题下的所有评论
         QueryWrapper<Comment> wrapper = new QueryWrapper<>();
-        wrapper.eq("problem_id", pid);
+        wrapper.eq("problem_id", problemId);
         wrapper.orderByDesc("create_time");
 
         List<Comment> allComments = this.list(wrapper);

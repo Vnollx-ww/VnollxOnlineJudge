@@ -9,9 +9,9 @@ public class SolveVo {
     private String problemName;
     private String name;
     private String content;
-    private Long uid;
+    private Long userId;
 
-    private Long pid;
+    private Long problemId;
     private String createTime;
     private String title;
     private Integer status;
@@ -21,8 +21,8 @@ public class SolveVo {
         this.problemName=solve.getProblemName();
         this.name=solve.getName();
         this.content=solve.getContent();
-        this.uid=solve.getUid();
-        this.pid=solve.getPid();
+        this.userId=solve.getUserId();
+        this.problemId=solve.getProblemId();
         this.createTime=solve.getCreateTime();
         this.title=solve.getTitle();
         this.status=solve.getStatus();

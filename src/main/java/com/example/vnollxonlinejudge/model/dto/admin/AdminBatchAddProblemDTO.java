@@ -6,6 +6,6 @@ import java.util.List;
 
 @Data
 public class AdminBatchAddProblemDTO {
-    private String cid;
-    private List<String> pids;
+    private String competitionId;
+    private List<String> problemIds;
 }

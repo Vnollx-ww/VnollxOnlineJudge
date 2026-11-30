@@ -5,7 +5,7 @@ import type { ApiResponse } from '@/types';
 
 export interface Solve {
   id: number;
-  pid: number;
+  problemId: number;
   name: string;
   title: string;
   status: number;
@@ -15,6 +15,7 @@ export type AdminSolveConfirmAction = 'auditPass' | 'auditReject' | 'deleteSolve
 
 export const useAdminSolves = () => {
   const [solves, setSolves] = useState<Solve[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
@@ -27,13 +28,21 @@ export const useAdminSolves = () => {
   const loadSolves = async () => {
     setLoading(true);
     try {
-      const data = (await adminSolveApi.list<Solve[]>({
+      const params = {
         page: currentPage.toString(),
         size: pageSize.toString(),
         keyword: keyword || undefined,
         status: statusFilter !== null ? statusFilter : undefined,
-      })) as ApiResponse<Solve[]>;
+      };
+      const [data, countData] = await Promise.all([
+        adminSolveApi.list<Solve[]>(params) as Promise<ApiResponse<Solve[]>>,
+        adminSolveApi.count<number>({
+          keyword: keyword || undefined,
+          status: statusFilter !== null ? statusFilter : undefined,
+        }) as Promise<ApiResponse<number>>,
+      ]);
       if (data.code === 200) setSolves(data.data || []);
+      if (countData.code === 200) setTotal(countData.data || 0);
     } catch (error: any) {
       if (error.response?.status !== 401) toast.error('加载题解列表失败');
     } finally {
@@ -46,12 +55,18 @@ export const useAdminSolves = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, pageSize, keyword, statusFilter]);
 
+  useEffect(() => {
+    if (!loading && solves.length === 0 && currentPage > 0 && total > 0) {
+      setCurrentPage((page) => Math.max(0, page - 1));
+    }
+  }, [loading, solves.length, currentPage, total]);
+
   const handleDelete = async (id: number) => {
     try {
       const data = (await adminSolveApi.delete(id)) as ApiResponse;
       if (data.code === 200) {
         toast.success('删除题解成功');
-        setSolves((current) => current.filter((solve) => solve.id !== id));
+        await loadSolves();
       } else {
         toast.error((data as any).msg || '删除失败');
       }
@@ -65,7 +80,7 @@ export const useAdminSolves = () => {
       const data = (await adminSolveApi.audit(id, status)) as ApiResponse;
       if (data.code === 200) {
         toast.success((data as any).msg || '审核成功');
-        setSolves((current) => current.map((solve) => (solve.id === id ? { ...solve, status } : solve)));
+        await loadSolves();
       } else {
         toast.error((data as any).msg || '审核失败');
       }
@@ -90,6 +105,7 @@ export const useAdminSolves = () => {
 
   return {
     solves,
+    total,
     loading,
     currentPage,
     setCurrentPage,

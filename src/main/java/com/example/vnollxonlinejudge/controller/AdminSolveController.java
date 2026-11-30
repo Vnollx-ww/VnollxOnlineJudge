@@ -2,16 +2,12 @@ package com.example.vnollxonlinejudge.controller;
 
 import com.example.vnollxonlinejudge.annotation.RequirePermission;
 import com.example.vnollxonlinejudge.model.base.PermissionCode;
-import com.example.vnollxonlinejudge.exception.PermissionDeniedException;
 import com.example.vnollxonlinejudge.model.dto.solve.CreateSolveDTO;
-import com.example.vnollxonlinejudge.model.entity.Solve;
 import com.example.vnollxonlinejudge.model.result.Result;
 import com.example.vnollxonlinejudge.model.vo.solve.SolveVo;
 import com.example.vnollxonlinejudge.service.SolveService;
-import com.example.vnollxonlinejudge.utils.UserContextHolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.ModelAndView;
 
 import java.util.List;
 
@@ -24,22 +20,6 @@ public class AdminSolveController {
     @Autowired
     public AdminSolveController(SolveService solveService) {
         this.solveService = solveService;
-    }
-    
-    /**
-     * 检查管理员权限
-     */
-    private void checkAdminPermission() {
-        if (!UserContextHolder.isAdmin()) {
-            throw new PermissionDeniedException("需要管理员权限");
-        }
-    }
-    
-    @GetMapping
-    public ModelAndView adminSolvePage() {
-        ModelAndView modelAndView = new ModelAndView();
-        modelAndView.setViewName("admin-solve");
-        return modelAndView;
     }
     
     @GetMapping("/list")
@@ -66,7 +46,7 @@ public class AdminSolveController {
         SolveVo solve = solveService.createSolveForAdmin(
                 req.getContent(),
                 req.getName(),
-                Long.parseLong(req.getPid()),
+                Long.parseLong(req.getProblemId()),
                 req.getTitle(),
                 req.getProblemName()
         );
@@ -80,7 +60,7 @@ public class AdminSolveController {
                 id,
                 req.getContent(),
                 req.getName(),
-                Long.parseLong(req.getPid()),
+                Long.parseLong(req.getProblemId()),
                 req.getTitle(),
                 req.getProblemName()
         );

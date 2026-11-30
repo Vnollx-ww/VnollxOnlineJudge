@@ -98,9 +98,9 @@ public class RateLimitAspect {
         switch (rateLimit.limitType()) {
             case IP -> keyBuilder.append(":").append(getClientIp(request));
             case USER -> {
-                Object uid = request.getAttribute("uid");
-                if (uid != null) {
-                    keyBuilder.append(":user:").append(uid);
+                Object userId = request.getAttribute("userId");
+                if (userId != null) {
+                    keyBuilder.append(":user:").append(userId);
                 } else {
                     // 未登录用户降级为IP限流
                     keyBuilder.append(":").append(getClientIp(request));

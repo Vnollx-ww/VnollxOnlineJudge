@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { getUserInfo } from '@/utils/auth';
+import { wsTicketApi } from '@/lib';
 import type { JudgeMessage } from '@/types';
 
 type MessageHandler = (data: JudgeMessage) => void;
@@ -19,17 +20,42 @@ export const useJudgeWebSocket = (onMessage: MessageHandler): WebSocket | null =
 
     // 用局部变量控制当前 effect 的生命周期
     let isCancelled = false;
+    let isConnecting = false;
     let currentWs: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const connect = () => {
-      if (isCancelled) return;
+    const scheduleReconnect = () => {
+      if (isCancelled || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connect();
+      }, 3000);
+    };
 
-      // 建立 WebSocket 连接
+    const connect = async () => {
+      if (isCancelled || isConnecting) return;
+      isConnecting = true;
+
+      let ticket: string;
+      try {
+        const res = await wsTicketApi.create();
+        if (res.code !== 200 || !res.data) throw new Error(res.msg || '签发 WebSocket 凭证失败');
+        ticket = res.data;
+      } catch {
+        isConnecting = false;
+        if (!isCancelled) scheduleReconnect();
+        return;
+      }
+      if (isCancelled) {
+        isConnecting = false;
+        return;
+      }
+
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws/judge?uid=${id}`;
-      
+      const wsUrl = `${protocol}//${window.location.host}/ws/judge?ticket=${encodeURIComponent(ticket)}`;
+
       const ws = new WebSocket(wsUrl);
+      isConnecting = false;
       currentWs = ws;
       wsRef.current = ws;
 
@@ -55,11 +81,7 @@ export const useJudgeWebSocket = (onMessage: MessageHandler): WebSocket | null =
         if (isCancelled) return;
         console.log('WebSocket 连接关闭');
         wsRef.current = null;
-        // 断线重连：3秒后重试
-        reconnectTimer = setTimeout(() => {
-          console.log('WebSocket 尝试重连...');
-          connect();
-        }, 3000);
+        scheduleReconnect();
       };
 
       ws.onerror = () => {
@@ -69,7 +91,7 @@ export const useJudgeWebSocket = (onMessage: MessageHandler): WebSocket | null =
       };
     };
 
-    connect();
+    void connect();
 
     return () => {
       isCancelled = true;

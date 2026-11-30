@@ -14,14 +14,14 @@ import com.example.vnollxonlinejudge.service.PracticeProblemService;
 import com.example.vnollxonlinejudge.service.PracticeService;
 import com.example.vnollxonlinejudge.service.ProblemService;
 import com.example.vnollxonlinejudge.service.UserSolvedProblemService;
+import com.example.vnollxonlinejudge.utils.DateTimeUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -49,7 +49,7 @@ public class PracticeServiceImpl extends ServiceImpl<PracticeMapper, Practice> i
         practice.setTitle(title);
         practice.setDescription(description);
         practice.setIsPublic(isPublic != null ? isPublic : true);
-        practice.setCreateTime(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+        practice.setCreateTime(DateTimeUtils.nowString());
         this.save(practice);
         return new PracticeVo(practice, 0, 0);
     }
@@ -93,11 +93,12 @@ public class PracticeServiceImpl extends ServiceImpl<PracticeMapper, Practice> i
             practices = this.list(wrapper);
         }
         
+        List<PracticeProblem> allProblems = practiceProblemService.getProblemListByPracticeIds(
+                practices.stream().map(Practice::getId).toList());
+        Map<Long, Long> problemCounts = allProblems.stream()
+                .collect(Collectors.groupingBy(PracticeProblem::getPracticeId, Collectors.counting()));
         return practices.stream()
-                .map(p -> {
-                    Integer problemCount = practiceProblemService.getProblemCount(p.getId());
-                    return new PracticeVo(p, problemCount, 0);
-                })
+                .map(p -> new PracticeVo(p, problemCounts.getOrDefault(p.getId(), 0L).intValue(), 0))
                 .collect(Collectors.toList());
     }
     
@@ -110,12 +111,16 @@ public class PracticeServiceImpl extends ServiceImpl<PracticeMapper, Practice> i
         List<Practice> practices = this.list(wrapper);
         
         Set<Long> solvedProblemIds = getSolvedProblemIds(userId);
-        
+        List<PracticeProblem> allProblems = practiceProblemService.getProblemListByPracticeIds(
+                practices.stream().map(Practice::getId).toList());
+        Map<Long, List<PracticeProblem>> problemsByPractice = allProblems.stream()
+                .collect(Collectors.groupingBy(PracticeProblem::getPracticeId));
+
         return practices.stream()
                 .map(p -> {
-                    List<PracticeProblem> problems = practiceProblemService.getProblemList(p.getId());
-                    Integer problemCount = problems.size();
-                    Integer solvedCount = 0;
+                    List<PracticeProblem> problems = problemsByPractice.getOrDefault(p.getId(), List.of());
+                    int problemCount = problems.size();
+                    int solvedCount = 0;
                     if (userId != null && !problems.isEmpty()) {
                         solvedCount = (int) problems.stream()
                                 .filter(pp -> solvedProblemIds.contains(pp.getProblemId()))

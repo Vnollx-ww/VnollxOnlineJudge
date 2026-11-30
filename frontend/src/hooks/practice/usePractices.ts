@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { practiceApi } from '@/lib';
 import { isAuthenticated } from '@/utils/auth';
+import { formatDate } from '@/utils/date';
 import type { ApiResponse } from '@/types';
 
 export interface Practice {
@@ -67,11 +68,7 @@ export const usePractices = () => {
     setPractices(filtered);
   }, [progressFilter, keyword, allPractices]);
 
-  const formatTime = (timeStr: string) => {
-    if (!timeStr) return '-';
-    const date = new Date(timeStr);
-    return date.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
-  };
+  const formatTime = (timeStr: string) => formatDate(timeStr);
 
   const handleEnter = (id: number) => navigate(`/practice/${id}`);
 

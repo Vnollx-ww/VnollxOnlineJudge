@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import dayjs from 'dayjs';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
-import { commentApi, competitionApi, fetchDictWithCache, judgeApi, problemApi, readCachedDict, submissionApi } from '@/lib';
+import { commentApi, competitionApi, fetchDictWithCache, judgeApi, readCachedDict, submissionApi } from '@/lib';
 import { getUserInfo, isAuthenticated } from '@/utils/auth';
 import { useJudgeWebSocket } from '@/hooks/judge/useJudgeWebSocket';
-import { useCompetitionAntiCheat } from '@/hooks/competition/useCompetitionAntiCheat';
 import { useCompetitionFirstBloodWebSocket } from '@/hooks/competition/useCompetitionFirstBloodWebSocket';
 import { mapJudgeStatusToVariant } from '@/components';
 import type { OnlineIdeSettings, WorkbenchResultData } from '@/components';
@@ -28,7 +26,6 @@ export interface Competition {
   endTime: string;
   needPassword?: boolean;
   password?: string;
-  antiCheatMode?: 'NORMAL' | 'STRICT' | string;
 }
 
 export interface Problem {
@@ -71,7 +68,7 @@ export interface Comment {
 
 export interface Submission {
   id: number;
-  pid: number;
+  problemId: number;
   problemName?: string;
   userName: string;
   language: string;
@@ -122,7 +119,7 @@ const COMPETITION_ENDED_MESSAGE = '比赛已结束，无法提交题目';
 const USER_COMPETITION_ENDED_MESSAGE = '你已确认结束本场比赛，无法再次提交';
 
 export const useCompetitionProblemDetail = () => {
-  const { cid, id } = useParams<{ cid: string; id: string }>();
+  const { competitionId, id } = useParams<{ competitionId: string; id: string }>();
   const navigate = useNavigate();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -166,16 +163,16 @@ export const useCompetitionProblemDetail = () => {
   const pendingJudgeMessagesRef = useRef<Record<string, JudgeMessage[]>>({});
   const optimisticCountedSubmissionsRef = useRef<Set<string>>(new Set());
   const loadedCodeStorageKeyRef = useRef<string | null>(null);
-  useCompetitionFirstBloodWebSocket(cid, !!cid);
+  useCompetitionFirstBloodWebSocket(competitionId, !!competitionId);
 
   const userInfo = getUserInfo();
   const mySubmissionsPageSize = MY_SUBMISSIONS_PAGE_SIZE;
 
   const codeStorageKey = useMemo(() => {
-    const pid = problem?.id ?? id;
-    if (!pid || !cid) return undefined;
-    return `oj:code:competition:${cid}:problem:${pid}:${language}`;
-  }, [problem?.id, id, cid, language]);
+    const problemId = problem?.id ?? id;
+    if (!problemId || !competitionId) return undefined;
+    return `oj:code:competition:${competitionId}:problem:${problemId}:${language}`;
+  }, [problem?.id, id, competitionId, language]);
 
   const editorOptions = useMemo(() => ({
     fontSize: ideSettings.fontSize,
@@ -280,18 +277,6 @@ export const useCompetitionProblemDetail = () => {
 
   useJudgeWebSocket(handleWebSocketMessage);
 
-  const antiCheatEnabled = competition?.antiCheatMode === 'STRICT' && !!cid && isCompetitionOpen && !isCompetitionEnd && !isUserCompetitionEnded && !mySubmissionsOpen && !currentSubmission;
-  useCompetitionAntiCheat({
-    competitionId: cid ?? null,
-    problemId: problem?.id ?? null,
-    enabled: antiCheatEnabled,
-    onWarn: useCallback((msg: string, level: 'info' | 'warning' | 'critical') => {
-      if (level === 'info') toast(msg, { icon: '⚠️' });
-      else if (level === 'warning') toast(msg, { icon: '⚠️', duration: 4000 });
-      else toast.error(msg, { duration: 5000 });
-    }, []),
-  });
-
   const renderLatex = useCallback((text: string) => {
     text = text.replace(/\$\$([\s\S]+?)\$\$/g, (match, formula) => {
       try { return katex.renderToString(formula.trim(), { displayMode: true, throwOnError: false }); } catch { return match; }
@@ -311,7 +296,7 @@ export const useCompetitionProblemDetail = () => {
   const loadProblem = async () => {
     if (!problem) setLoading(true);
     try {
-      const data = await problemApi.get<Problem>(id);
+      const data = await competitionApi.problemDetail<Problem>(competitionId, id);
       if (data.code === 200) setProblem(data.data);
       else toast.error(data.msg || '加载题目失败');
     } catch {
@@ -322,9 +307,9 @@ export const useCompetitionProblemDetail = () => {
   };
 
   const loadCompetition = async () => {
-    if (!cid) return;
+    if (!competitionId) return;
     try {
-      const data = await competitionApi.get<Competition>(cid);
+      const data = await competitionApi.get<Competition>(competitionId);
       if (data.code === 200) setCompetition(data.data || null);
     } catch {
       setCompetition(null);
@@ -332,18 +317,17 @@ export const useCompetitionProblemDetail = () => {
   };
 
   const loadCompetitionStatus = async () => {
-    if (!cid) {
+    if (!competitionId) {
       setCompetitionStatusLoaded(true);
       return;
     }
     setCompetitionStatusLoaded(false);
     try {
-      const now = dayjs().format('YYYY-MM-DD HH:mm:ss');
       // 三个状态接口互不依赖，并行发起以减少刷新时的累计往返
       const [openRes, endRes, finishRes] = await Promise.all([
-        competitionApi.judgeIsOpen(now, cid),
-        competitionApi.judgeIsEnd(now, cid),
-        competitionApi.finishStatus<boolean>(cid),
+        competitionApi.judgeIsOpen(competitionId),
+        competitionApi.judgeIsEnd(competitionId),
+        competitionApi.finishStatus<boolean>(competitionId),
       ]);
       setIsCompetitionOpen(openRes.code === 200);
       setIsCompetitionEnd(endRes.code !== 200);
@@ -363,10 +347,10 @@ export const useCompetitionProblemDetail = () => {
   };
 
   const loadCompetitionProblems = async () => {
-    if (!cid) return;
+    if (!competitionId) return;
     setCompetitionProblemsLoading(true);
     try {
-      const data = await competitionApi.listProblem<CompetitionProblem[]>(cid);
+      const data = await competitionApi.listProblem<CompetitionProblem[]>(competitionId);
       if (data.code === 200) setCompetitionProblems(data.data || []);
     } catch {
       toast.error('加载比赛题目列表失败');
@@ -376,7 +360,7 @@ export const useCompetitionProblemDetail = () => {
   };
 
   const loadMySubmissions = async (page = 1) => {
-    if (!cid || !problem?.id || !userInfo?.id) {
+    if (!competitionId || !problem?.id || !userInfo?.id) {
       setMySubmissions([]);
       setMySubmissionsTotal(0);
       return;
@@ -386,13 +370,13 @@ export const useCompetitionProblemDetail = () => {
       const params = {
         pageNum: String(page),
         pageSize: String(mySubmissionsPageSize),
-        cid: String(cid),
-        uid: String(userInfo.id),
+        competitionId: String(competitionId),
+        userId: String(userInfo.id),
         keyword: String(problem.id),
       };
       const data = await submissionApi.list<Submission[]>(params);
       if (data.code === 200) setMySubmissions(data.data || []);
-      const countData = await submissionApi.count({ cid: params.cid, uid: params.uid, keyword: params.keyword });
+      const countData = await submissionApi.count({ competitionId: params.competitionId, userId: params.userId, keyword: params.keyword });
       if (countData.code === 200) setMySubmissionsTotal(countData.data || 0);
     } catch {
       toast.error('加载本题提交记录失败');
@@ -431,10 +415,10 @@ export const useCompetitionProblemDetail = () => {
       .filter((item) => item.id !== commentId)
       .map((item) => ({ ...item, children: removeCommentFromTree(item.children || [], commentId) }));
 
-  const loadComments = async (pid: number) => {
+  const loadComments = async (problemId: number) => {
     setCommentLoading(true);
     try {
-      const data = await commentApi.list<Comment[]>(pid);
+      const data = await commentApi.list<Comment[]>(problemId);
       if (data.code === 200) setComments(formatComments(data.data || []));
     } catch {
       toast.error('加载评论失败');
@@ -449,16 +433,31 @@ export const useCompetitionProblemDetail = () => {
       navigate('/');
       return;
     }
-    loadProblem();
-    loadCompetition();
-    loadCompetitionStatus();
+    if (!competitionId) return;
+    void (async () => {
+      try {
+        const access = await competitionApi.access(competitionId);
+        if (access.code !== 200 || !access.data) {
+          toast.error('请输入比赛密码后查看题目');
+          navigate(`/competition/${competitionId}`);
+          return;
+        }
+      } catch {
+        toast.error('请输入比赛密码后查看题目');
+        navigate(`/competition/${competitionId}`);
+        return;
+      }
+      loadProblem();
+      loadCompetition();
+      loadCompetitionStatus();
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, cid, navigate]);
+  }, [id, competitionId, navigate]);
 
   useEffect(() => {
     loadCompetitionProblems();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cid]);
+  }, [competitionId]);
 
   useEffect(() => {
     if (problem?.id && !isCompetitionOpen) loadComments(problem.id);
@@ -571,11 +570,9 @@ export const useCompetitionProblemDetail = () => {
       const payload = {
         code,
         option: language,
-        pid: String(problem!.id),
+        problemId: String(problem!.id),
         inputExample: currentTestInput,
         outputExample: matchedExample?.output ?? currentExample.output,
-        time: String(problem!.timeLimit || 1000),
-        memory: String(problem!.memoryLimit || 256),
         customTest: isCustomTest,
       };
       const data = await judgeApi.test<{
@@ -643,13 +640,9 @@ export const useCompetitionProblemDetail = () => {
     try {
       const payload = {
         code,
-        title: problem?.title,
         option: language,
-        pid: String(problem?.id),
-        uname: userInfo?.name,
-        cid,
-        time: String(problem?.timeLimit || 1000),
-        memory: String(problem?.memoryLimit || 256),
+        problemId: String(problem?.id),
+        competitionId,
       };
       const data = await judgeApi.submit<{
         snowflakeId?: string;
@@ -710,10 +703,10 @@ export const useCompetitionProblemDetail = () => {
   };
 
   const handleFinishCompetition = async () => {
-    if (!cid) return;
+    if (!competitionId) return;
     setFinishCompetitionLoading(true);
     try {
-      const data = await competitionApi.finish(cid);
+      const data = await competitionApi.finish(competitionId);
       if (data.code === 200) {
         setIsUserCompetitionEnded(true);
         setSubmitDisabledReason(USER_COMPETITION_ENDED_MESSAGE);
@@ -740,10 +733,7 @@ export const useCompetitionProblemDetail = () => {
       const payload = {
         problemId: Number(problem?.id),
         parentId: replyTarget?.id || null,
-        receiveUserId: replyTarget?.userId || null,
-        username: userInfo.name,
         content: commentContent.trim(),
-        createTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
       };
       const data = await commentApi.publish<Comment>(payload);
       if (data.code === 200) {
@@ -776,7 +766,7 @@ export const useCompetitionProblemDetail = () => {
   };
 
   return {
-    cid,
+    competitionId,
     id,
     navigate,
     userInfo,

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { practiceApi } from '@/lib';
 import { isAuthenticated } from '@/utils/auth';
+import { formatDateTimeShort } from '@/utils/date';
 import type { ApiResponse } from '@/types';
 
 export interface Practice {
@@ -102,10 +103,7 @@ export const usePracticeDetail = () => {
     return () => observer.disconnect();
   }, [hasMoreProblems, loading, loadingMore, loadMoreProblems]);
 
-  const formatTime = (timeStr: string) => {
-    if (!timeStr) return '-';
-    return new Date(timeStr).toLocaleString('zh-CN');
-  };
+  const formatTime = (timeStr: string) => formatDateTimeShort(timeStr);
 
   const calculateProgress = () => {
     if (!practice || practice.problemCount === 0) return 0;

@@ -8,7 +8,7 @@ import { useSolutionDetail } from '@/hooks/solution/useSolutionDetail';
 const SolutionDetailPage: React.FC = () => {
   const {
     navigate,
-    pid,
+    problemId,
     solveId,
     titleFromState,
     contentRef,
@@ -19,7 +19,7 @@ const SolutionDetailPage: React.FC = () => {
     loadSolution,
   } = useSolutionDetail();
 
-  if (!pid || !solveId) {
+  if (!problemId || !solveId) {
     return (
       <div className="gemini-card text-center py-16">
         <div className="text-3xl font-bold mb-2" style={{ color: 'var(--gemini-error)' }}>404</div>
@@ -53,7 +53,7 @@ const SolutionDetailPage: React.FC = () => {
             <div className="text-lg font-semibold mb-2" style={{ color: 'var(--gemini-error)' }}>加载题解失败</div>
             <p className="mb-4" style={{ color: 'var(--gemini-text-secondary)' }}>{error}</p>
             <div className="flex justify-center gap-3">
-              <Button onClick={() => navigate(`/problem/${pid}/solutions`, { state: { title: titleFromState } })}>
+              <Button onClick={() => navigate(`/problem/${problemId}/solutions`, { state: { title: titleFromState } })}>
                 返回题解列表
               </Button>
               <Button
@@ -71,7 +71,7 @@ const SolutionDetailPage: React.FC = () => {
               <div className="flex items-center justify-between flex-wrap gap-4">
                 <Button
                   icon={<ArrowLeft className="w-4 h-4" />}
-                  onClick={() => navigate(`/problem/${pid}/solutions`, { state: { title: titleFromState } })}
+                  onClick={() => navigate(`/problem/${problemId}/solutions`, { state: { title: titleFromState } })}
                   className="gemini-btn gemini-btn-outlined"
                 >
                   返回题解列表
@@ -87,7 +87,7 @@ const SolutionDetailPage: React.FC = () => {
                   style={{ backgroundColor: 'var(--gemini-bg)' }}
                 >
                   <span className="text-xs" style={{ color: 'var(--gemini-text-tertiary)' }}>题目 ID</span>
-                  <div className="font-bold" style={{ color: 'var(--gemini-accent-strong)' }}>#{solution?.pid}</div>
+                  <div className="font-bold" style={{ color: 'var(--gemini-accent-strong)' }}>#{solution?.problemId}</div>
                 </div>
                 <div 
                   className="rounded-2xl px-4 py-2"

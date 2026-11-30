@@ -1,3 +1,9 @@
+# ============================================================
+# 本地开发配置（默认 profile）
+# 生产环境请使用 application-prod.yml：
+#   SPRING_PROFILES_ACTIVE=prod
+#   或 java -jar app.jar --spring.profiles.active=prod
+# ============================================================
 spring:
   servlet:
     multipart:
@@ -15,15 +21,15 @@ spring:
       datasource:
         master:
           driver-class-name: com.mysql.cj.jdbc.Driver
-          url: jdbc:mysql://${MYSQL_HOST:mysql-master}:${MYSQL_PORT:3308}/${MYSQL_DATABASE:vnollxonlinejudge}?useSSL=false&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true&allowPublicKeyRetrieval=true
+          url: jdbc:mysql://localhost:3308/vnollxonlinejudge?useSSL=false&serverTimezone=UTC&characterEncoding=utf8&useUnicode=true&allowPublicKeyRetrieval=true
           username: root
-          password: ${MYSQL_ROOT_PASSWORD:rootpassword}
+          password: rootpassword
           type: com.alibaba.druid.pool.DruidDataSource
   data:
     redis:
-      host: ${REDIS_HOST:redis}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:ab512888AB}
+      host: localhost
+      port: 6379
+      # 本地 Redis 默认无密码；如有密码请直接填写 password
       timeout: 10000
       connect-timeout: 10000
       lettuce:
@@ -33,54 +39,48 @@ spring:
           min-idle: 5
         shutdown-timeout: 200
   rabbitmq:
-    host: ${RABBITMQ_HOST:rabbitmq}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:admin}
-    password: ${RABBITMQ_PASSWORD:admin}
+    host: localhost
+    port: 5672
+    username: admin
+    password: admin
     listener:
       simple:
-        # 消费者并发应等于所有 judge-agent 端点 capacity 之和（当前 8+2=10）。
-        # 设得更高会导致多余消费者从 MQ 预取消息后阻塞在 JudgeAgentRouter 许可上，
-        # 反而扣留消息、降低吞吐。如果之后增减 agent 容量，记得同步调整这里。
-        concurrency: 10
-        max-concurrency: 10
+        # 本地只有 1 个 go-judge（capacity=2），消费者并发与之对齐
+        concurrency: 2
+        max-concurrency: 2
         prefetch: 1
   threads:
     virtual:
       enabled: true
   mail:
-    host: ${MAIL_HOST:smtp.qq.com}
-    port: ${MAIL_PORT:465}
-    username: ${MAIL_USERNAME:2720741614@qq.com}
-    password: ${MAIL_PASSWORD:jfccwlsdynqfdchg}
+    host: smtp.qq.com
+    port: 465
+    # 本地如需发送验证码，请填写邮箱账号与授权码
+    username: ""
+    password: ""
   main:
     allow-circular-references: true
     allow-bean-definition-overriding: true
 
 minio:
-  # 多 MinIO 端点：第一个为主端点（生成头像/图片 URL、读取走主），
-  # 题目测试数据 zip 和 checker.cpp 上传 / 删除时会向所有端点双写，
-  # 保证多台评测机的本机 MinIO 内容一致。
+  # 第一个端点为主端点；本地单机只配一个即可。
+  # 凭据需与 docker-compose/.env 中的 MINIO_ROOT_USER / MINIO_ROOT_PASSWORD 保持一致
   endpoints:
-    - url: ${MINIO_PRIMARY_URL:http://111.230.105.54:9000}
-      access-key: ${MINIO_PRIMARY_ACCESS_KEY:vnollxvnollx}
-      secret-key: ${MINIO_PRIMARY_SECRET_KEY:vnollxvnollxvnollx}
-    - url: ${MINIO_SECONDARY_URL:http://42.193.130.159:9000}
-      access-key: ${MINIO_SECONDARY_ACCESS_KEY:vnollxvnollx}
-      secret-key: ${MINIO_SECONDARY_SECRET_KEY:vnollxvnollxvnollx}
+    - url: http://localhost:9000
+      access-key: minioadmin
+      secret-key: minioadmin
 
-judge-agent:
-  # 多 judge-agent 端点加权限流：每个端点配 capacity（该 Agent 同时承载的评测数）。
-  # 评测进来时按 capacity 从大到小尝试占用，全满则阻塞等大端点释放。
-  # 每台评测机同机部署 MinIO + judge-agent + go-judge，Agent 承担全部评测业务逻辑。
+go-judge:
   endpoints:
-    # 大机器（3G 内存）
-    - url: ${JUDGE_AGENT_REMOTE_ENDPOINT:http://42.193.130.159:8090}
-      capacity: ${JUDGE_AGENT_REMOTE_CAPACITY:8}
-    # 小机器（1G 内存）
-    - url: ${JUDGE_AGENT_LOCAL_ENDPOINT:http://111.230.105.54:8090}
-      capacity: ${JUDGE_AGENT_LOCAL_CAPACITY:2}
+    - url: http://localhost:5050
+      capacity: 2
   default-capacity: 2
+  data-root: ./judge-data
+  minio-bucket: problem
+  minio-prefix: ""
+  http-timeout-seconds: 60
+  preload-all-on-startup: false
+  default-float-tolerance: 0.0001
 
 server:
   port: 8080
@@ -95,6 +95,7 @@ mybatis-plus:
   type-aliases-package: com.example.vnollxonlinejudge.model.entity
   configuration:
     default-executor-type: batch
+
 management:
   endpoints:
     web:
@@ -113,7 +114,7 @@ management:
       enabled: true
   metrics:
     tags:
-      application: ${spring.application.name}
+      application: VnollxOnlineJudge
   prometheus:
     metrics:
       export:

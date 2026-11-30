@@ -14,13 +14,10 @@ public class JudgeInfo {
     private String language;
     private Long time;
     private Long memory;
-    private Long cid;
-    private Long uid;
+    private Long competitionId;
+    private Long userId;
     private Long teamId;
-    private Long pid;
-    private String uname;
+    private Long problemId;
     private String createTime;
     private Long snowflakeId;
-    private String judgeMode;
-    private String checkerFile;
 }

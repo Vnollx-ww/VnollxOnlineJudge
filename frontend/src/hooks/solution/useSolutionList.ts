@@ -11,7 +11,7 @@ export interface Solution {
   title: string;
   content: string;
   name: string;
-  pid: number;
+  problemId: number;
   problemName?: string;
   createTime: string;
 }
@@ -35,7 +35,6 @@ export const useSolutionList = () => {
   const navigate = useNavigate();
   const { problemId } = useParams<{ problemId: string }>();
   const location = useLocation();
-  const pid = problemId;
   const titleFromState = (location.state as LocationState)?.title;
 
   const [problemInfo, setProblemInfo] = useState<{ title?: string; id?: string } | null>(null);
@@ -46,10 +45,10 @@ export const useSolutionList = () => {
   const loadProblemInfo = async () => {
     try {
       if (titleFromState) {
-        setProblemInfo({ title: titleFromState, id: pid });
+        setProblemInfo({ title: titleFromState, id: problemId });
         return;
       }
-      const data = await problemApi.get<{ title?: string; id?: string }>(pid);
+      const data = await problemApi.get<{ title?: string; id?: string }>(problemId);
       if (data.code === 200) setProblemInfo(data.data);
       else setFetchError(data.msg || '获取题目信息失败');
     } catch {
@@ -60,7 +59,7 @@ export const useSolutionList = () => {
   const loadSolutions = async () => {
     setLoading(true);
     try {
-      const data = await solutionApi.list<Solution[]>(pid);
+      const data = await solutionApi.list<Solution[]>(problemId);
       if (data.code === 200) {
         setSolutions((data.data || []).reverse());
         setFetchError(null);
@@ -75,7 +74,7 @@ export const useSolutionList = () => {
   };
 
   useEffect(() => {
-    if (!pid) {
+    if (!problemId) {
       setFetchError('缺少题目 ID，无法加载题解');
       setLoading(false);
       return;
@@ -83,18 +82,18 @@ export const useSolutionList = () => {
     loadProblemInfo();
     loadSolutions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pid]);
+  }, [problemId]);
 
   const handlePublish = () => {
     if (!isAuthenticated()) {
       toast.error('请先登录后再发布题解');
       return;
     }
-    navigate(`/problem/${pid}/solutions/publish`, { state: { title: problemInfo?.title } });
+    navigate(`/problem/${problemId}/solutions/publish`, { state: { title: problemInfo?.title } });
   };
 
   const handleSolveClick = (solveId: number) => {
-    navigate(`/problem/${pid}/solutions/${solveId}`, { state: { title: problemInfo?.title } });
+    navigate(`/problem/${problemId}/solutions/${solveId}`, { state: { title: problemInfo?.title } });
   };
 
   const pageTitle = useMemo(() => {
@@ -104,7 +103,7 @@ export const useSolutionList = () => {
 
   return {
     navigate,
-    pid,
+    problemId,
     problemInfo,
     solutions,
     loading,

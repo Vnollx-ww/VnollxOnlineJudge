@@ -6,7 +6,7 @@ import lombok.Data;
 @Data
 public class SubmissionVo {
     private Long id;
-    private Long cid;
+    private Long competitionId;
     private String userName;
     private String problemName;
     private String status;
@@ -15,8 +15,8 @@ public class SubmissionVo {
     private String language;
     private Long time;
     private Long memory;
-    private Long uid;
-    private Long pid;
+    private Long userId;
+    private Long problemId;
     private String errorInfo;
     private Integer passCount;
     private Integer testCount;
@@ -30,7 +30,7 @@ public class SubmissionVo {
     }
     public SubmissionVo(Submission submission){
         this.id=submission.getId();
-        this.cid=submission.getCid();
+        this.competitionId=submission.getCompetitionId();
         this.userName=submission.getUserName();
         this.problemName=submission.getProblemName();
         this.status=submission.getStatus();
@@ -39,13 +39,13 @@ public class SubmissionVo {
         this.language=submission.getLanguage();
         this.time=submission.getTime();
         this.memory=submission.getMemory();
-        this.uid=submission.getUid();
-        this.pid=submission.getPid();
+        this.userId=submission.getUserId();
+        this.problemId=submission.getProblemId();
         this.errorInfo=submission.getErrorInfo();
         this.passCount=submission.getPassCount();
         this.testCount=submission.getTestCount();
         this.queueAhead=submission.getQueueAhead();
-        if (submission.getCid() != null && submission.getCid() != 0) {
+        if (submission.getCompetitionId() != null && submission.getCompetitionId() != 0) {
             this.errorInfo = null;
             this.passCount = null;
             this.testCount = null;

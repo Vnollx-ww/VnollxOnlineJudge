@@ -1,6 +1,7 @@
 package com.example.vnollxonlinejudge.controller;
 
 import com.example.vnollxonlinejudge.annotation.RequirePermission;
+import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.model.base.PermissionCode;
 import com.example.vnollxonlinejudge.model.dto.admin.AdminAddPracticeProblemDTO;
 import com.example.vnollxonlinejudge.model.dto.admin.AdminSavePracticeDTO;
@@ -18,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestController
@@ -81,6 +83,7 @@ public class AdminPracticeController {
     }
     
     @GetMapping("/problems")
+    @RequirePermission(PermissionCode.PRACTICE_VIEW)
     public Result<List<ProblemBasicVo>> getAllProblems() {
         List<ProblemBasicVo> problems = problemService.getAllProblemBasicInfo();
         return Result.Success(problems, "获取题目列表成功");
@@ -112,11 +115,16 @@ public class AdminPracticeController {
 
     private List<ProblemBasicVo> getPracticeProblemBasicList(Long practiceId) {
         List<PracticeProblem> practiceProblems = practiceProblemService.getProblemList(practiceId);
+        Map<Long, ProblemBasicVo> basicMap = problemService.getProblemBasicMap(
+                practiceProblems.stream().map(PracticeProblem::getProblemId).toList());
         return practiceProblems.stream()
                 .map(pp -> {
-                    ProblemVo problemVo = problemService.getProblemInfo(pp.getProblemId(), 0L, null);
-                    return new ProblemBasicVo(problemVo.getId(), problemVo.getTitle(), problemVo.getDifficulty());
+                    ProblemBasicVo basic = basicMap.get(pp.getProblemId());
+                    if (basic == null) {
+                        throw new BusinessException("题目不存在或已被删除");
+                    }
+                    return basic;
                 })
-                .collect(Collectors.toList());
+                .toList();
     }
 }

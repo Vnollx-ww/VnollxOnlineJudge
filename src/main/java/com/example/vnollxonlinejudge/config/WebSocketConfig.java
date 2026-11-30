@@ -2,8 +2,8 @@ package com.example.vnollxonlinejudge.config;
 
 import com.example.vnollxonlinejudge.websocket.CompetitionFirstBloodWebSocketHandler;
 import com.example.vnollxonlinejudge.websocket.JudgeWebSocketHandler;
-import com.example.vnollxonlinejudge.websocket.MessageWebSocketHandler;
 import com.example.vnollxonlinejudge.websocket.NotificationWebSocketHandler;
+import com.example.vnollxonlinejudge.websocket.WsTicketHandshakeInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,29 +18,30 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     private final JudgeWebSocketHandler judgeWebSocketHandler;
     private final NotificationWebSocketHandler notificationWebSocketHandler;
-    private final MessageWebSocketHandler messageWebSocketHandler;
     private final CompetitionFirstBloodWebSocketHandler competitionFirstBloodWebSocketHandler;
+    private final WsTicketHandshakeInterceptor wsTicketHandshakeInterceptor;
 
     @Autowired
     public WebSocketConfig(JudgeWebSocketHandler judgeWebSocketHandler,
                           NotificationWebSocketHandler notificationWebSocketHandler,
-                          MessageWebSocketHandler messageWebSocketHandler,
-                          CompetitionFirstBloodWebSocketHandler competitionFirstBloodWebSocketHandler) {
+                          CompetitionFirstBloodWebSocketHandler competitionFirstBloodWebSocketHandler,
+                          WsTicketHandshakeInterceptor wsTicketHandshakeInterceptor) {
         this.judgeWebSocketHandler = judgeWebSocketHandler;
         this.notificationWebSocketHandler = notificationWebSocketHandler;
-        this.messageWebSocketHandler = messageWebSocketHandler;
         this.competitionFirstBloodWebSocketHandler = competitionFirstBloodWebSocketHandler;
+        this.wsTicketHandshakeInterceptor = wsTicketHandshakeInterceptor;
     }
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(judgeWebSocketHandler, "/ws/judge")
+                .addInterceptors(wsTicketHandshakeInterceptor)
                 .setAllowedOriginPatterns("*");
         registry.addHandler(notificationWebSocketHandler, "/ws/notification")
-                .setAllowedOriginPatterns("*");
-        registry.addHandler(messageWebSocketHandler, "/ws/message")
+                .addInterceptors(wsTicketHandshakeInterceptor)
                 .setAllowedOriginPatterns("*");
         registry.addHandler(competitionFirstBloodWebSocketHandler, "/ws/competition/first-blood")
+                .addInterceptors(wsTicketHandshakeInterceptor)
                 .setAllowedOriginPatterns("*");
     }
 

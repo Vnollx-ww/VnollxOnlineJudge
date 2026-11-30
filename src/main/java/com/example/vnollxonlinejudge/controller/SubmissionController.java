@@ -3,6 +3,7 @@ package com.example.vnollxonlinejudge.controller;
 import com.example.vnollxonlinejudge.model.query.SubmissionQuery;
 import com.example.vnollxonlinejudge.model.vo.submission.SubmissionVo;
 import com.example.vnollxonlinejudge.service.SubmissionService;
+import com.example.vnollxonlinejudge.utils.UserContextHolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import com.example.vnollxonlinejudge.model.result.Result;
@@ -21,20 +22,24 @@ public class SubmissionController {
 
     @GetMapping("/get")
     public Result<SubmissionVo> getSubmissionById(@RequestParam String id){
-        return Result.Success(submissionService.getSubmissionById(Long.parseLong(id)),"获取提交记录成功");
+        return Result.Success(
+                submissionService.getSubmissionById(Long.parseLong(id), UserContextHolder.getCurrentUserId()),
+                "获取提交记录成功");
     }
     @GetMapping("/list")
     public Result<List<SubmissionVo>> getSubmissionList(
              SubmissionQuery submissionQuery
     ){
         return Result.Success(
-                submissionService.getSubmissionList(submissionQuery)
+                submissionService.getSubmissionList(submissionQuery, UserContextHolder.getCurrentUserId())
         ,"获取提交记录列表成功");
     }
     @GetMapping("/count")
     public Result<Long> getSubmissionCount(
              SubmissionQuery submissionQuery
     ){
-        return Result.Success(submissionService.getCount(submissionQuery),"获取提交记录列表成功");
+        return Result.Success(
+                submissionService.getCount(submissionQuery, UserContextHolder.getCurrentUserId()),
+                "获取提交记录列表成功");
     }
 }

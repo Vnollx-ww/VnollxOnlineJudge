@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import dayjs from 'dayjs';
 import { competitionApi } from '@/lib';
+import { isAuthenticated } from '@/utils/auth';
 import { useCompetitionFirstBloodWebSocket } from '@/hooks/competition/useCompetitionFirstBloodWebSocket';
 
 export interface Competition {
@@ -118,7 +120,7 @@ const isUserSame = (a: RankUser, b: RankUser) => {
 export const getUserKey = (user: RankUser) => String(user.id ?? user.name);
 
 const hasCompetitionEnded = (competition: Competition) => {
-  const endTime = new Date(competition.endTime).getTime();
+  const endTime = dayjs(competition.endTime).valueOf();
   return Number.isFinite(endTime) && Date.now() >= endTime;
 };
 
@@ -171,13 +173,28 @@ export const useCompetitionRanklist = () => {
     }
   };
 
-  const checkPassword = () => {
-    if (competition && competition.needPassword) {
-      const verified = localStorage.getItem(`competition_${id}_verified`);
-      if (verified === 'true') setPasswordVerified(true);
-      else setPasswordModalVisible(true);
-    } else {
+  const checkPassword = async () => {
+    if (!competition) return;
+    if (!competition.needPassword) {
       setPasswordVerified(true);
+      return;
+    }
+    if (!isAuthenticated()) {
+      setPasswordVerified(false);
+      navigate('/login');
+      return;
+    }
+    try {
+      const data = await competitionApi.access(id);
+      if (data.code === 200 && data.data) {
+        setPasswordVerified(true);
+      } else {
+        setPasswordVerified(false);
+        setPasswordModalVisible(true);
+      }
+    } catch {
+      setPasswordVerified(false);
+      setPasswordModalVisible(true);
     }
   };
 
@@ -188,7 +205,6 @@ export const useCompetitionRanklist = () => {
         toast.success('密码验证成功');
         setPasswordVerified(true);
         setPasswordModalVisible(false);
-        localStorage.setItem(`competition_${id}_verified`, 'true');
       } else {
         toast.error(data.msg || '密码错误');
       }
@@ -241,7 +257,7 @@ export const useCompetitionRanklist = () => {
   }, [id]);
 
   useEffect(() => {
-    if (competition) checkPassword();
+    if (competition) void checkPassword();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [competition]);
 

@@ -10,8 +10,6 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-
 @Component
 public class NotificationConsumer {
     private static final Logger logger = LoggerFactory.getLogger(NotificationConsumer.class);
@@ -24,17 +22,16 @@ public class NotificationConsumer {
     }
     @RabbitListener(queues = "notificationQueue")
     public void handleSubmission(Message message)  {
-
         try {
             Notification notification = objectMapper.readValue(
                     message.getBody(),
                     Notification.class
             );
             notificationService.sendNotification(notification,0L);
-
-        } catch (IOException e) {
-            logger.error("消息反序列化失败：",e);
-            throw new RuntimeException("消息反序列化失败", e);
+        } catch (Exception e) {
+            // 通知属于旁路数据：坏消息记录后直接 ack，避免无限重投阻塞队列
+            logger.error("通知消息处理失败，已丢弃: messageId={}, error={}",
+                    message.getMessageProperties().getMessageId(), e.getMessage(), e);
         }
     }
 }

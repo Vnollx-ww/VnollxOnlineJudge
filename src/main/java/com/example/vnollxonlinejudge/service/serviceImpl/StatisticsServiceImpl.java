@@ -7,8 +7,10 @@ import com.example.vnollxonlinejudge.model.entity.PracticeProblem;
 import com.example.vnollxonlinejudge.model.entity.User;
 import com.example.vnollxonlinejudge.model.entity.UserSolvedProblem;
 import com.example.vnollxonlinejudge.model.query.SubmissionQuery;
-import com.example.vnollxonlinejudge.model.vo.problem.ProblemVo;
+import com.example.vnollxonlinejudge.model.vo.practice.PracticeVo;
+import com.example.vnollxonlinejudge.model.vo.problem.ProblemBasicVo;
 import com.example.vnollxonlinejudge.model.vo.statistics.DailySubmissionVO;
+import com.example.vnollxonlinejudge.model.vo.statistics.ProblemSolvedCountVo;
 import com.example.vnollxonlinejudge.model.vo.statistics.ErrorPatternStatVO;
 import com.example.vnollxonlinejudge.model.vo.statistics.LanguageStatVO;
 import com.example.vnollxonlinejudge.model.vo.statistics.LearningAnalyticsVO;
@@ -31,7 +33,11 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class StatisticsServiceImpl implements StatisticsService {
@@ -77,7 +83,7 @@ public class StatisticsServiceImpl implements StatisticsService {
     public PlatformStatsVO getPlatformStats(int days) {
         long problemCount = problemService.getCount(null, null, true);
         long userCount = userService.getCount();
-        long submissionCount = submissionService.getCount(new SubmissionQuery());
+        long submissionCount = submissionService.getCount(new SubmissionQuery(), null);
         long competitionCount = competitionService.getCompetitionCount();
 
         String startDate = LocalDate.now().minusDays(Math.max(1, days)).format(DateTimeFormatter.ISO_LOCAL_DATE);
@@ -128,19 +134,20 @@ public class StatisticsServiceImpl implements StatisticsService {
 
         List<SolvedProblemItemVO> solvedProblems = new ArrayList<>();
         if (solvedList != null && !solvedList.isEmpty()) {
+            List<Long> solvedProblemIds = solvedList.stream()
+                    .map(UserSolvedProblem::getProblemId)
+                    .distinct()
+                    .toList();
+            Map<Long, ProblemBasicVo> basicMap = problemService.getProblemBasicMap(solvedProblemIds);
+            Map<Long, List<String>> tagsMap = problemTagService.getTagNamesByProblemIds(solvedProblemIds);
             for (UserSolvedProblem usp : solvedList) {
-                try {
-                    ProblemVo pvo = problemService.getProblemInfo(usp.getProblemId(), 0L, null);
-                    List<String> tags = problemTagService.getTagNames(usp.getProblemId());
-                    solvedProblems.add(new SolvedProblemItemVO(
-                            usp.getProblemId(),
-                            pvo != null ? pvo.getTitle() : "",
-                            pvo != null ? pvo.getDifficulty() : null,
-                            tags != null ? tags : Collections.emptyList()
-                    ));
-                } catch (Exception ignored) {
-                    solvedProblems.add(new SolvedProblemItemVO(usp.getProblemId(), "", null, Collections.emptyList()));
-                }
+                ProblemBasicVo basic = basicMap.get(usp.getProblemId());
+                solvedProblems.add(new SolvedProblemItemVO(
+                        usp.getProblemId(),
+                        basic != null ? basic.getTitle() : "",
+                        basic != null ? basic.getDifficulty() : null,
+                        tagsMap.getOrDefault(usp.getProblemId(), Collections.emptyList())
+                ));
             }
         }
 
@@ -158,27 +165,39 @@ public class StatisticsServiceImpl implements StatisticsService {
     @Override
     public List<TeachingProgressVO> getTeachingProgress(Long practiceId) {
         List<TeachingProgressVO> result = new ArrayList<>();
-        List<com.example.vnollxonlinejudge.model.vo.practice.PracticeVo> practices;
+        List<PracticeVo> practices;
         if (practiceId != null) {
-            com.example.vnollxonlinejudge.model.vo.practice.PracticeVo one = practiceService.getPracticeById(practiceId, null);
+            PracticeVo one = practiceService.getPracticeById(practiceId, null);
             practices = one != null ? List.of(one) : Collections.emptyList();
         } else {
             practices = practiceService.getPracticeList(1, 500, null);
         }
-        for (com.example.vnollxonlinejudge.model.vo.practice.PracticeVo p : practices) {
-            List<PracticeProblem> problemLinks = practiceProblemService.getProblemList(p.getId());
+        List<Long> practiceIds = practices.stream()
+                .map(PracticeVo::getId)
+                .toList();
+        List<PracticeProblem> allLinks = practiceProblemService.getProblemListByPracticeIds(practiceIds);
+        Map<Long, List<PracticeProblem>> linksByPractice = allLinks.stream()
+                .collect(Collectors.groupingBy(PracticeProblem::getPracticeId));
+        Set<Long> allProblemIds = allLinks.stream()
+                .map(PracticeProblem::getProblemId)
+                .collect(Collectors.toCollection(HashSet::new));
+        Map<Long, ProblemBasicVo> basicMap = problemService.getProblemBasicMap(allProblemIds);
+        Map<Long, Long> solvedCountMap = allProblemIds.isEmpty()
+                ? Map.of()
+                : userSolvedProblemMapper.countDistinctUsersByProblemIds(allProblemIds)
+                        .stream()
+                        .collect(Collectors.toMap(ProblemSolvedCountVo::getProblemId,
+                                item -> item.getSolvedCount() == null ? 0L : item.getSolvedCount(),
+                                (a, b) -> a));
+
+        for (PracticeVo p : practices) {
             List<PracticeProgressItemVO> progressList = new ArrayList<>();
-            for (PracticeProblem pp : problemLinks) {
-                Long solvedCount = userSolvedProblemMapper.countDistinctUsersByProblemId(pp.getProblemId());
-                if (solvedCount == null) solvedCount = 0L;
-                ProblemVo pvo = null;
-                try {
-                    pvo = problemService.getProblemInfo(pp.getProblemId(), 0L, null);
-                } catch (Exception ignored) { }
+            for (PracticeProblem pp : linksByPractice.getOrDefault(p.getId(), List.of())) {
+                ProblemBasicVo basic = basicMap.get(pp.getProblemId());
                 progressList.add(new PracticeProgressItemVO(
                         pp.getProblemId(),
-                        pvo != null ? pvo.getTitle() : "题目#" + pp.getProblemId(),
-                        solvedCount
+                        basic != null ? basic.getTitle() : "题目#" + pp.getProblemId(),
+                        solvedCountMap.getOrDefault(pp.getProblemId(), 0L)
                 ));
             }
             result.add(TeachingProgressVO.builder()

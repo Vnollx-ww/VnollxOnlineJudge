@@ -6,6 +6,6 @@ import java.util.List;
 
 @Data
 public class AdminReorderCompetitionProblemsDTO {
-    private Long cid;
+    private Long competitionId;
     private List<Long> problemIds;
 }

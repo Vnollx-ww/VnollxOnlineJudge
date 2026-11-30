@@ -11,12 +11,11 @@ import {
   DataTable,
   DataColumn,
 } from '@/components';
-import { Plus, RefreshCw, Edit, Trash2, Settings, PlusCircle, ArrowUp, ArrowDown, ShieldAlert, Users, Phone, Mail, Building2, Download } from 'lucide-react';
+import { Plus, RefreshCw, Edit, Trash2, Settings, PlusCircle, ArrowUp, ArrowDown, Users, Phone, Mail, Building2, Download } from 'lucide-react';
 import Input from '@/components/ui/input';
 import Select from '@/components/ui/select';
 import PermissionGuard from '@/components/common/permission-guard';
 import { PermissionCode } from '@/constants/permissions';
-import AdminCompetitionAntiCheat from './AdminCompetitionAntiCheat';
 import { useAdminCompetitions, type Competition } from '@/hooks/admin/useAdminCompetitions';
 
 const crc32Table = (() => {
@@ -190,10 +189,6 @@ const AdminCompetitions: React.FC = () => {
     setAddProblemModalVisible,
     problemSearchKeyword,
     setProblemSearchKeyword,
-    antiCheatOpen,
-    setAntiCheatOpen,
-    antiCheatTarget,
-    setAntiCheatTarget,
     teamImportVisible,
     setTeamImportVisible,
     teamImportCompetition,
@@ -321,11 +316,6 @@ const AdminCompetitions: React.FC = () => {
                   </button>
                 </PermissionGuard>
               ) : null}
-              <PermissionGuard permission={PermissionCode.COMPETITION_ANTI_CHEAT_VIEW}>
-                <button type="button" className="rounded-lg p-1.5 text-gray-400 transition-all hover:bg-blue-50 hover:text-blue-600" onClick={() => { setAntiCheatTarget(competition); setAntiCheatOpen(true); }} title="防作弊">
-                  <ShieldAlert size={16} />
-                </button>
-              </PermissionGuard>
               <PermissionGuard permission={PermissionCode.COMPETITION_DELETE}>
                 <button type="button" className="rounded-lg p-1.5 text-gray-400 transition-all hover:bg-red-50 hover:text-red-600" onClick={() => openConfirm('deleteCompetition', competition.id, competition.title)} title="删除">
                   <Trash2 size={16} />
@@ -368,16 +358,6 @@ const AdminCompetitions: React.FC = () => {
           <Field label="是否需要密码">
             <Switch checked={competitionForm.needPassword} onChange={(checked) => updateCompetitionForm('needPassword', checked)} />
           </Field>
-          <Field label="防作弊模式">
-            <Select
-              value={competitionForm.antiCheatMode}
-              onChange={(value) => updateCompetitionForm('antiCheatMode', value)}
-              options={[
-                { label: '普通模式（允许本地 IDE，不记录离开/失焦）', value: 'NORMAL' },
-                { label: '严格模式（要求全屏，记录切屏/失焦/退出全屏）', value: 'STRICT' },
-              ]}
-            />
-          </Field>
           <Field label="参赛模式">
             <Select
               value={competitionForm.participantType}
@@ -390,7 +370,11 @@ const AdminCompetitions: React.FC = () => {
           </Field>
           {competitionForm.needPassword ? (
             <Field label="比赛密码">
-              <Input.Password value={competitionForm.password} onChange={(event) => updateCompetitionForm('password', event.target.value)} placeholder="请输入比赛密码" />
+              <Input.Password
+                value={competitionForm.password}
+                onChange={(event) => updateCompetitionForm('password', event.target.value)}
+                placeholder={editingCompetition ? '留空表示不修改密码' : '请输入比赛密码'}
+              />
             </Field>
           ) : null}
           <div>
@@ -749,7 +733,6 @@ const AdminCompetitions: React.FC = () => {
         </div>
       </Modal>
 
-      {/* 防作弊审查面板 */}
       {/* 确认弹窗 */}
       <Modal
         title="确认操作"
@@ -772,13 +755,6 @@ const AdminCompetitions: React.FC = () => {
           <Button type="primary" danger onClick={handleConfirm}>确定</Button>
         </div>
       </Modal>
-
-      <AdminCompetitionAntiCheat
-        open={antiCheatOpen}
-        competitionId={antiCheatTarget?.id ?? null}
-        competitionTitle={antiCheatTarget?.title}
-        onClose={() => setAntiCheatOpen(false)}
-      />
     </div>
   );
 };

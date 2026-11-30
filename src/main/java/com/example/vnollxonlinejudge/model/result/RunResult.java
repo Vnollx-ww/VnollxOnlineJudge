@@ -19,9 +19,9 @@ public class RunResult {
     @JsonProperty("fileIds")
     private FileIds fileIds;
 
-    /** 失败用例的输入（由 judge-agent 返回） */
+    /** 失败用例的输入（由评测引擎返回） */
     private String caseInput;
-    /** 失败用例的期望输出（由 judge-agent 返回） */
+    /** 失败用例的期望输出（由评测引擎返回） */
     private String caseExpected;
 
     public RunResult() {

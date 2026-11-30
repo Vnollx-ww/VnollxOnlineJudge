@@ -6,13 +6,19 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.mapper.PracticeProblemMapper;
 import com.example.vnollxonlinejudge.model.entity.PracticeProblem;
-import com.example.vnollxonlinejudge.model.vo.problem.ProblemVo;
+import com.example.vnollxonlinejudge.model.vo.problem.ProblemBasicVo;
 import com.example.vnollxonlinejudge.service.PracticeProblemService;
 import com.example.vnollxonlinejudge.service.ProblemService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class PracticeProblemServiceImpl extends ServiceImpl<PracticeProblemMapper, PracticeProblem> implements PracticeProblemService {
@@ -47,26 +53,49 @@ public class PracticeProblemServiceImpl extends ServiceImpl<PracticeProblemMappe
     }
     
     @Override
+    public List<PracticeProblem> getProblemListByPracticeIds(Collection<Long> practiceIds) {
+        if (practiceIds == null || practiceIds.isEmpty()) {
+            return List.of();
+        }
+        return lambdaQuery()
+                .in(PracticeProblem::getPracticeId, practiceIds)
+                .orderByAsc(PracticeProblem::getProblemOrder)
+                .list();
+    }
+
+    @Override
     public void addProblems(Long practiceId, List<Long> problemIds) {
-        int order = getProblemCount(practiceId);
+        if (problemIds == null || problemIds.isEmpty()) {
+            return;
+        }
+        Map<Long, ProblemBasicVo> basicMap = problemService.getProblemBasicMap(problemIds);
         for (Long problemId : problemIds) {
-            ProblemVo problemVo = problemService.getProblemInfo(problemId, 0L, null);
-            if (problemVo == null) {
+            if (!basicMap.containsKey(problemId)) {
                 throw new BusinessException("题目不存在: " + problemId);
             }
-            
-            QueryWrapper<PracticeProblem> wrapper = new QueryWrapper<>();
-            wrapper.eq("practice_id", practiceId);
-            wrapper.eq("problem_id", problemId);
-            if (this.count(wrapper) != 0) {
+        }
+        Set<Long> existingIds = lambdaQuery()
+                .eq(PracticeProblem::getPracticeId, practiceId)
+                .in(PracticeProblem::getProblemId, problemIds)
+                .list()
+                .stream()
+                .map(PracticeProblem::getProblemId)
+                .collect(Collectors.toSet());
+        int order = getProblemCount(practiceId);
+        List<PracticeProblem> toSave = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        for (Long problemId : problemIds) {
+            if (existingIds.contains(problemId) || !seen.add(problemId)) {
                 continue;
             }
-            
             PracticeProblem practiceProblem = new PracticeProblem();
             practiceProblem.setPracticeId(practiceId);
             practiceProblem.setProblemId(problemId);
             practiceProblem.setProblemOrder(++order);
-            this.save(practiceProblem);
+            toSave.add(practiceProblem);
+        }
+        if (!toSave.isEmpty()) {
+            this.saveBatch(toSave);
         }
     }
     

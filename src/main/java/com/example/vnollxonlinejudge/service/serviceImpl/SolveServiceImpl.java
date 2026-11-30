@@ -9,17 +9,18 @@ import com.example.vnollxonlinejudge.model.entity.Solve;
 import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.mapper.SolveMapper;
 import com.example.vnollxonlinejudge.producer.NotificationProducer;
+import com.example.vnollxonlinejudge.model.entity.Problem;
+import com.example.vnollxonlinejudge.model.entity.User;
 import com.example.vnollxonlinejudge.service.NotificationService;
+import com.example.vnollxonlinejudge.service.ProblemService;
 import com.example.vnollxonlinejudge.service.SolveService;
-import lombok.RequiredArgsConstructor;
+import com.example.vnollxonlinejudge.service.UserService;
+import com.example.vnollxonlinejudge.utils.DateTimeUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -27,24 +28,38 @@ import java.util.stream.Collectors;
 public class SolveServiceImpl extends ServiceImpl<SolveMapper,Solve> implements SolveService {
 
     private final NotificationProducer notificationProducer;
+    private final UserService userService;
+    private final ProblemService problemService;
 
 
     @Autowired
-    public SolveServiceImpl(NotificationProducer notificationProducer){
+    public SolveServiceImpl(NotificationProducer notificationProducer,
+                            UserService userService,
+                            ProblemService problemService){
         this.notificationProducer=notificationProducer;
+        this.userService=userService;
+        this.problemService=problemService;
     }
 
     @Override
-    public void createSolve(String content, String name,Long pid, Long uid,String title,String problemName) {
+    public void createSolve(String content, Long problemId, Long userId, String title) {
+        User user = userService.getUserEntityById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        Problem problem = problemService.getProblemTitleRow(problemId);
+        if (problem == null) {
+            throw new BusinessException("题目不存在");
+        }
         Solve solve=Solve.builder()
                 .content(content)
-                .name(name)
-                .pid(pid)
-                .uid(uid)
+                .name(user.getName())
+                .problemId(problemId)
+                .userId(userId)
                 .title(title)
-                .problemName(problemName)
+                .problemName(problem.getTitle())
                 .status(0) // 0-待审核
-                .createTime(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))
+                .createTime(DateTimeUtils.nowString())
                 .build();
 
         this.save(solve);
@@ -61,9 +76,9 @@ public class SolveServiceImpl extends ServiceImpl<SolveMapper,Solve> implements 
 
 
     @Override
-    public List<SolveVo> getAllSolves(Long pid){
+    public List<SolveVo> getAllSolves(Long problemId){
         LambdaQueryWrapper<Solve> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(Solve::getPid, pid).eq(Solve::getStatus,true);
+        queryWrapper.eq(Solve::getProblemId, problemId).eq(Solve::getStatus,true);
         return list(queryWrapper).stream()
                 .map(SolveVo::new)
                 .collect(Collectors.toList());
@@ -103,16 +118,16 @@ public class SolveServiceImpl extends ServiceImpl<SolveMapper,Solve> implements 
     }
 
     @Override
-    public SolveVo createSolveForAdmin(String content, String name, Long pid, String title, String problemName) {
+    public SolveVo createSolveForAdmin(String content, String name, Long problemId, String title, String problemName) {
         Solve solve = Solve.builder()
                 .content(content)
                 .name(name)
-                .pid(pid)
-                .uid(0L) // 管理员创建，uid设为0
+                .problemId(problemId)
+                .userId(0L) // 管理员创建，userId 设为 0
                 .title(title)
                 .problemName(problemName)
                 .status(1) // 管理员创建直接通过
-                .createTime(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))
+                .createTime(DateTimeUtils.nowString())
                 .build();
 
         this.save(solve);
@@ -120,7 +135,7 @@ public class SolveServiceImpl extends ServiceImpl<SolveMapper,Solve> implements 
     }
 
     @Override
-    public SolveVo updateSolve(Long id, String content, String name, Long pid, String title, String problemName) {
+    public SolveVo updateSolve(Long id, String content, String name, Long problemId, String title, String problemName) {
         Solve solve = getById(id);
         if (solve == null) {
             throw new BusinessException("题解不存在");
@@ -128,7 +143,7 @@ public class SolveServiceImpl extends ServiceImpl<SolveMapper,Solve> implements 
         
         solve.setContent(content);
         solve.setName(name);
-        solve.setPid(pid);
+        solve.setProblemId(problemId);
         solve.setTitle(title);
         solve.setProblemName(problemName);
         
@@ -145,12 +160,9 @@ public class SolveServiceImpl extends ServiceImpl<SolveMapper,Solve> implements 
         }
         solve.setStatus(status);
         this.updateById(solve);
-        Instant now = Instant.now();
-        DateTimeFormatter formatter = DateTimeFormatter.ISO_INSTANT;
-        String formatted = formatter.format(now);
         String statusText = status == 1 ? "通过" : status == 2 ? "不通过" : "待审核";
         String description = String.format("你在题目 #%s《%s》中的题解【%s】审核%s",
-                solve.getPid(),
+                solve.getProblemId(),
                 solve.getProblemName(),
                 solve.getTitle(),
                 statusText
@@ -158,8 +170,8 @@ public class SolveServiceImpl extends ServiceImpl<SolveMapper,Solve> implements 
         Notification notification = Notification.builder()
                 .title("审核结果通知")
                 .description(description)
-                .createTime(formatted)
-                .uid(solve.getUid())
+                .createTime(DateTimeUtils.nowString())
+                .userId(solve.getUserId())
                 .build();
         notificationProducer.sendNotification(notification);
         return new SolveVo(solve);

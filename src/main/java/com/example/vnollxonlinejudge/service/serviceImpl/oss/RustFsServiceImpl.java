@@ -17,7 +17,7 @@ public class RustFsServiceImpl implements OssService {
     }
 
     @Override
-    public String uploadAvatar(MultipartFile avatar,Long uid) {
+    public String uploadAvatar(MultipartFile avatar,Long userId) {
         return null;
     }
 

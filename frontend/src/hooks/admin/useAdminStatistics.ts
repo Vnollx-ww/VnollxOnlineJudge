@@ -62,7 +62,7 @@ export const useAdminStatistics = () => {
   const [learningData, setLearningData] = useState<LearningAnalytics | null>(null);
   const [loadingLearning, setLoadingLearning] = useState(false);
   const [learningDays, setLearningDays] = useState(30);
-  const [learningUid, setLearningUid] = useState<number>(0);
+  const [learningUserId, setLearningUserId] = useState<number>(0);
   const [userOptions, setUserOptions] = useState<{ id: number; name: string }[]>([]);
   const [loadingUserOptions, setLoadingUserOptions] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminStatisticsTab>('error');
@@ -109,7 +109,7 @@ export const useAdminStatistics = () => {
     setLoadingLearning(true);
     try {
       const params: Record<string, string | number> = { days: learningDays };
-      if (learningUid > 0) params.uid = learningUid;
+      if (learningUserId > 0) params.userId = learningUserId;
       const res = (await adminStatisticsApi.learning<LearningAnalytics>(params)) as ApiResponse<LearningAnalytics>;
       if (res.code === 200 && res.data) setLearningData(res.data);
       else setLearningData(null);
@@ -136,7 +136,7 @@ export const useAdminStatistics = () => {
   useEffect(() => {
     loadLearningAnalytics();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [learningDays, learningUid]);
+  }, [learningDays, learningUserId]);
 
   const totalError = errorPatterns.reduce((s, i) => s + (i.count || 0), 0);
 
@@ -168,8 +168,8 @@ export const useAdminStatistics = () => {
     loadingLearning,
     learningDays,
     setLearningDays,
-    learningUid,
-    setLearningUid,
+    learningUserId,
+    setLearningUserId,
     userOptions,
     loadingUserOptions,
     activeTab,

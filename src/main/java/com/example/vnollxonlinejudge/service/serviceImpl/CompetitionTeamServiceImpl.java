@@ -13,6 +13,7 @@ import com.example.vnollxonlinejudge.model.entity.User;
 import com.example.vnollxonlinejudge.model.vo.competition.CompetitionTeamVo;
 import com.example.vnollxonlinejudge.service.CompetitionService;
 import com.example.vnollxonlinejudge.service.CompetitionTeamService;
+import com.example.vnollxonlinejudge.utils.DateTimeUtils;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
@@ -27,9 +28,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -267,6 +267,15 @@ public class CompetitionTeamServiceImpl extends ServiceImpl<CompetitionTeamMappe
     }
 
     @Override
+    public Map<Long, String> getTeamNamesByIds(Collection<Long> teamIds) {
+        if (teamIds == null || teamIds.isEmpty()) {
+            return Map.of();
+        }
+        return listByIds(teamIds).stream()
+                .collect(Collectors.toMap(CompetitionTeam::getId, CompetitionTeam::getTeamName, (a, b) -> a));
+    }
+
+    @Override
     @Transactional
     public void deleteTeam(Long teamId) {
         CompetitionTeam team = getById(teamId);
@@ -403,7 +412,7 @@ public class CompetitionTeamServiceImpl extends ServiceImpl<CompetitionTeamMappe
     }
 
     private String now() {
-        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        return DateTimeUtils.nowString();
     }
 
     private String trimToNull(String value) {

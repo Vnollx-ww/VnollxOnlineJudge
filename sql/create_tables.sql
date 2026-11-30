@@ -32,33 +32,9 @@ create table competition
     end_time      varchar(100)  not null,
     password      varchar(255)  null,
     need_password tinyint(1)    null,
-    anti_cheat_mode varchar(16) default 'NORMAL' not null,
     participant_type varchar(16) default 'INDIVIDUAL' not null,
     number        int default 0 null
 );
-
-create table friend
-(
-    id          bigint auto_increment
-        primary key,
-    user_id     bigint                             not null comment '用户ID',
-    friend_id   bigint                             not null comment '好友ID',
-    status      tinyint  default 0                 not null comment '状态: 0-待确认, 1-已同意, 2-已拒绝',
-    create_time datetime default CURRENT_TIMESTAMP not null comment '创建时间',
-    update_time datetime default CURRENT_TIMESTAMP not null on update CURRENT_TIMESTAMP comment '更新时间',
-    constraint uk_user_friend
-        unique (user_id, friend_id)
-)
-    comment '好友关系表' collate = utf8mb4_unicode_ci;
-
-create index idx_friend_id
-    on friend (friend_id);
-
-create index idx_status
-    on friend (status);
-
-create index idx_user_id
-    on friend (user_id);
 
 create table notification
 (
@@ -67,7 +43,7 @@ create table notification
     title       varchar(255)         not null,
     description text                 null,
     create_time varchar(100)         null,
-    uid         bigint               not null,
+    user_id         bigint               not null,
     is_read     tinyint(1) default 0 null,
     comment_id  bigint               null
 )
@@ -76,8 +52,8 @@ create table notification
 create index idx_create_time
     on notification (create_time);
 
-create index notification_uid_is_read_index
-    on notification (uid, is_read);
+create index notification_user_id_is_read_index
+    on notification (user_id, is_read);
 
 create table permission
 (
@@ -130,32 +106,6 @@ create index idx_practice_id
 
 create index idx_problem_id
     on practice_problem (problem_id);
-
-create table private_message
-(
-    id                  bigint auto_increment
-        primary key,
-    sender_id           bigint                               not null comment '发送者ID',
-    receiver_id         bigint                               not null comment '接收者ID',
-    content             text                                 not null comment '消息内容(支持Emoji)',
-    is_read             tinyint(1) default 0                 not null comment '是否已读',
-    create_time         datetime   default CURRENT_TIMESTAMP not null comment '发送时间',
-    deleted_by_sender   tinyint(1) default 0                 null,
-    deleted_by_receiver tinyint(1) default 0                 null
-)
-    comment '私信表' collate = utf8mb4_unicode_ci;
-
-create index idx_conversation
-    on private_message (sender_id, receiver_id, create_time);
-
-create index idx_create_time
-    on private_message (create_time);
-
-create index idx_receiver_id
-    on private_message (receiver_id);
-
-create index idx_sender_id
-    on private_message (sender_id);
 
 create table problem
 (
@@ -263,8 +213,8 @@ create table solve
     id           int auto_increment
         primary key,
     content      text        null,
-    uid          bigint      null,
-    pid          bigint      null,
+    user_id          bigint      null,
+    problem_id          bigint      null,
     create_time  varchar(50) null,
     name         varchar(50) null,
     problem_name varchar(50) null,
@@ -280,12 +230,12 @@ create table submission
     status       text             null comment 'Pending, Accepted, WrongAnswer',
     create_time  varchar(50)      null comment 'YYYY-MM-DD HH:mm:ss',
     language     varchar(20)      null comment 'C++, Java, Python',
-    pid          bigint           null comment 'ID',
+    problem_id          bigint           null comment 'ID',
     time         int              null,
-    uid          bigint           null,
+    user_id          bigint           null,
     problem_name varchar(255)     null,
     code         text             null,
-    cid          bigint default 0 null,
+    competition_id          bigint default 0 null,
     team_id      bigint           null,
     memory       int              not null,
     snowflake_id bigint           null,
@@ -304,6 +254,16 @@ create index submission_team_id_index
 -- 加速懒计算队列位置时按 status 过滤后扫 snowflake_id
 create index submission_status_snowflake_id_index
     on submission (status(20), snowflake_id);
+
+-- 比赛统计（榜单/题目通过数/结算）均按 competition_id 过滤
+create index submission_competition_id_problem_id_status_index
+    on submission (competition_id, problem_id, status(20));
+
+create index submission_competition_id_user_id_index
+    on submission (competition_id, user_id);
+
+create index submission_competition_id_team_id_index
+    on submission (competition_id, team_id);
 
 create table competition_team
 (
@@ -518,15 +478,15 @@ create table user_tag
     id           bigint auto_increment
         primary key,
     pass_count   bigint default 0 null,
-    uid          bigint           null,
+    user_id          bigint           null,
     tag          varchar(50)      null,
     submit_count bigint default 0 null,
     constraint user_tag_pk
-        unique (uid, tag)
+        unique (user_id, tag)
 );
 
-create index user_tag_uid_index
-    on user_tag (uid);
+create index user_tag_user_id_index
+    on user_tag (user_id);
 
 -- =====================================================
 -- 初始化角色数据
@@ -538,7 +498,7 @@ INSERT INTO `role` (`id`, `code`, `name`, `description`) VALUES
 (4, 'TEACHER', '教师', '教师角色，可管理题目/比赛/练习、查看学生提交与数据统计');
 
 -- =====================================================
--- 初始化权限数据（id 从 1 开始，1-5 用户 6-10 题目 11-17 比赛 18-22 练习 23-26 提交 27-31 题解 32-35 标签 36-38 通知 39-41 社交 45-47 系统 48-52 角色；42-44 留空）
+-- 初始化权限数据（id 从 1 开始，1-5 用户 6-10 题目 11-15 比赛 16-17 留空 18-22 练习 23-26 提交 27-31 题解 32-35 标签 36-38 通知 39-41 社交 45-47 系统 48-52 角色；42-44 留空）
 -- =====================================================
 INSERT INTO `permission` (`id`, `code`, `name`, `description`, `module`) VALUES
 (1, 'user:view', '查看用户', '查看用户列表和详情', 'user'),
@@ -556,8 +516,6 @@ INSERT INTO `permission` (`id`, `code`, `name`, `description`, `module`) VALUES
 (13, 'competition:update', '更新比赛', '更新比赛信息', 'competition'),
 (14, 'competition:delete', '删除比赛', '删除比赛', 'competition'),
 (15, 'competition:manage', '管理比赛', '比赛管理的完整权限', 'competition'),
-(16, 'competition:anti_cheat_view', '查看比赛防作弊', '查看比赛防作弊事件、风险汇总和证据链', 'competition'),
-(17, 'competition:anti_cheat_review', '复核比赛防作弊', '人工复核比赛防作弊风险记录', 'competition'),
 (18, 'practice:view', '查看练习', '查看练习列表和详情', 'practice'),
 (19, 'practice:create', '创建练习', '创建新练习', 'practice'),
 (20, 'practice:update', '更新练习', '更新练习信息', 'practice'),
@@ -579,7 +537,6 @@ INSERT INTO `permission` (`id`, `code`, `name`, `description`, `module`) VALUES
 (36, 'notification:view', '查看通知', '查看通知', 'notification'),
 (37, 'notification:create', '创建通知', '创建系统通知', 'notification'),
 (38, 'notification:delete', '删除通知', '删除通知', 'notification'),
-(39, 'friend:use', '好友功能', '使用好友功能', 'social'),
 (40, 'comment:create', '发布评论', '发布评论', 'social'),
 (41, 'comment:delete', '删除评论', '删除评论', 'social'),
 (45, 'system:settings', '系统设置', '修改系统设置', 'system'),
@@ -593,27 +550,27 @@ INSERT INTO `permission` (`id`, `code`, `name`, `description`, `module`) VALUES
 
 -- =====================================================
 -- 初始化角色-权限关联（仅 role_id、permission_id 数字）
--- 1=超级管理员 全量（1-41、45-52）；2=管理员 1-41；3=用户 指定；4=教师 指定
+-- 1=超级管理员 全量（1-41 中除 39 外、45-52）；2=管理员 1-41 中除 39 外；3=用户 指定；4=教师 指定
 -- =====================================================
 INSERT INTO `role_permission` (`role_id`, `permission_id`)
 SELECT 1, n FROM (SELECT 1 AS n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
-    UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
+    UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
     UNION SELECT 21 UNION SELECT 22 UNION SELECT 23 UNION SELECT 24 UNION SELECT 25 UNION SELECT 26 UNION SELECT 27 UNION SELECT 28 UNION SELECT 29 UNION SELECT 30
-    UNION SELECT 31 UNION SELECT 32 UNION SELECT 33 UNION SELECT 34 UNION SELECT 35 UNION SELECT 36 UNION SELECT 37 UNION SELECT 38 UNION SELECT 39 UNION SELECT 40
+    UNION SELECT 31 UNION SELECT 32 UNION SELECT 33 UNION SELECT 34 UNION SELECT 35 UNION SELECT 36 UNION SELECT 37 UNION SELECT 38 UNION SELECT 40
     UNION SELECT 41 UNION SELECT 45 UNION SELECT 46 UNION SELECT 47 UNION SELECT 48 UNION SELECT 49 UNION SELECT 50
     UNION SELECT 51 UNION SELECT 52) t;
 INSERT INTO `role_permission` (`role_id`, `permission_id`)
 SELECT 2, n FROM (SELECT 1 AS n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
-    UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
+    UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
     UNION SELECT 21 UNION SELECT 22 UNION SELECT 23 UNION SELECT 24 UNION SELECT 25 UNION SELECT 26 UNION SELECT 27 UNION SELECT 28 UNION SELECT 29 UNION SELECT 30
-    UNION SELECT 31 UNION SELECT 32 UNION SELECT 33 UNION SELECT 34 UNION SELECT 35 UNION SELECT 36 UNION SELECT 37 UNION SELECT 38 UNION SELECT 39 UNION SELECT 40
+    UNION SELECT 31 UNION SELECT 32 UNION SELECT 33 UNION SELECT 34 UNION SELECT 35 UNION SELECT 36 UNION SELECT 37 UNION SELECT 38 UNION SELECT 40
     UNION SELECT 41) t;
 INSERT INTO `role_permission` (`role_id`, `permission_id`) VALUES
-(3, 6), (3, 11), (3, 18), (3, 23), (3, 26), (3, 27), (3, 28), (3, 32), (3, 36), (3, 39), (3, 40), (3, 41);
+(3, 6), (3, 11), (3, 18), (3, 23), (3, 26), (3, 27), (3, 28), (3, 32), (3, 36), (3, 40), (3, 41);
 INSERT INTO `role_permission` (`role_id`, `permission_id`) VALUES
-(4, 6), (4, 7), (4, 8), (4, 9), (4, 10), (4, 11), (4, 12), (4, 13), (4, 14), (4, 15), (4, 16), (4, 17), (4, 18), (4, 19), (4, 20),
+(4, 6), (4, 7), (4, 8), (4, 9), (4, 10), (4, 11), (4, 12), (4, 13), (4, 14), (4, 15), (4, 18), (4, 19), (4, 20),
 (4, 21), (4, 22), (4, 23), (4, 24), (4, 25), (4, 26), (4, 27), (4, 28), (4, 29), (4, 30), (4, 31), (4, 32), (4, 33), (4, 34), (4, 35), (4, 36),
-(4, 37), (4, 38), (4, 39), (4, 40), (4, 41), (4, 46);
+(4, 37), (4, 38), (4, 40), (4, 41), (4, 46);
 
 -- =====================================================
 -- 初始化标签数据（id 从 1 开始）

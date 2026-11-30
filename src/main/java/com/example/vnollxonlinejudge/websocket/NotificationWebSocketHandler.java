@@ -13,7 +13,6 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.io.IOException;
-import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -23,7 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class NotificationWebSocketHandler extends TextWebSocketHandler {
     private static final Logger logger = LoggerFactory.getLogger(NotificationWebSocketHandler.class);
     
-    // 线程安全的用户会话映射: uid -> 会话列表（支持多标签页）
+    // 线程安全的用户会话映射: userId -> 会话列表（支持多标签页）
     private static final Map<Long, List<WebSocketSession>> userSessions = new ConcurrentHashMap<>();
     
     private final ObjectMapper objectMapper;
@@ -35,10 +34,10 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(@NotNull WebSocketSession session) throws Exception {
-        Long uid = getUidFromSession(session);
-        if (uid != null) {
-            userSessions.computeIfAbsent(uid, k -> new CopyOnWriteArrayList<>()).add(session);
-            logger.info("[NotificationWS] 连接建立: uid={}, 当前连接数={}", uid, userSessions.get(uid).size());
+        Long userId = sessionUserId(session);
+        if (userId != null) {
+            userSessions.computeIfAbsent(userId, k -> new CopyOnWriteArrayList<>()).add(session);
+            logger.info("[NotificationWS] 连接建立: userId={}, 当前连接数={}", userId, userSessions.get(userId).size());
         } else {
             session.close(CloseStatus.BAD_DATA);
         }
@@ -46,16 +45,16 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(@NotNull WebSocketSession session, @NotNull CloseStatus status) throws Exception {
-        Long uid = getUidFromSession(session);
-        if (uid != null) {
-            List<WebSocketSession> sessions = userSessions.get(uid);
+        Long userId = sessionUserId(session);
+        if (userId != null) {
+            List<WebSocketSession> sessions = userSessions.get(userId);
             if (sessions != null) {
                 sessions.remove(session);
                 int remaining = sessions.size();
                 if (sessions.isEmpty()) {
-                    userSessions.remove(uid);
+                    userSessions.remove(userId);
                 }
-                logger.info("[NotificationWS] 连接关闭: uid={}, 剩余连接数={}", uid, remaining);
+                logger.info("[NotificationWS] 连接关闭: userId={}, 剩余连接数={}", userId, remaining);
             }
         }
     }
@@ -72,8 +71,8 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
     /**
      * 向指定用户推送通知
      */
-    public void sendNotificationToUser(Long uid, NotificationVo notification) {
-        List<WebSocketSession> sessions = userSessions.get(uid);
+    public void sendNotificationToUser(Long userId, NotificationVo notification) {
+        List<WebSocketSession> sessions = userSessions.get(userId);
         if (sessions != null && !sessions.isEmpty()) {
             try {
                 String message = objectMapper.writeValueAsString(notification);
@@ -88,30 +87,17 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
                         }
                     }
                 }
-                logger.info("[NotificationWS] 通知已推送: uid={}, 发送到 {} 个连接, 标题={}", uid, sentCount, notification.getTitle());
+                logger.info("[NotificationWS] 通知已推送: userId={}, 发送到 {} 个连接, 标题={}", userId, sentCount, notification.getTitle());
             } catch (Exception e) {
                 logger.error("[NotificationWS] 序列化通知失败: {}", e.getMessage());
             }
         } else {
-            logger.debug("[NotificationWS] 用户无活跃连接: uid={}", uid);
+            logger.debug("[NotificationWS] 用户无活跃连接: userId={}", userId);
         }
     }
 
-    private Long getUidFromSession(WebSocketSession session) {
-        try {
-            URI uri = session.getUri();
-            if (uri != null && uri.getQuery() != null) {
-                String query = uri.getQuery();
-                for (String param : query.split("&")) {
-                    String[] pair = param.split("=");
-                    if (pair.length == 2 && "uid".equals(pair[0])) {
-                        return Long.parseLong(pair[1]);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            logger.error("[NotificationWS] 解析uid失败: {}", e.getMessage());
-        }
-        return null;
+    private Long sessionUserId(WebSocketSession session) {
+        Object userId = session.getAttributes().get("userId");
+        return userId instanceof Long ? (Long) userId : null;
     }
 }

@@ -1,6 +1,7 @@
 package com.example.vnollxonlinejudge.controller;
 
 import com.example.vnollxonlinejudge.annotation.RequirePermission;
+import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.model.base.PermissionCode;
 import com.example.vnollxonlinejudge.model.dto.admin.AdminAddProblemDTO;
 import com.example.vnollxonlinejudge.model.dto.admin.AdminBatchAddProblemDTO;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/admin/competition")
@@ -51,7 +53,7 @@ public class AdminCompetitionController {
     @PostMapping("/create")
     @RequirePermission(PermissionCode.COMPETITION_CREATE)
     public Result<CompetitionVo> createCompetition(@RequestBody AdminSaveCompetitionDTO req){
-        CompetitionVo competition = competitionService.createCompetition(req.getTitle(),req.getDescription(), req.getBeginTime(), req.getEndTime(), req.getPassword(), req.getNeedPassword(), req.getAntiCheatMode(), req.getParticipantType());
+        CompetitionVo competition = competitionService.createCompetition(req.getTitle(),req.getDescription(), req.getBeginTime(), req.getEndTime(), req.getPassword(), req.getNeedPassword(), req.getParticipantType());
         return Result.Success(competition, "创建比赛成功！！！");
     }
     @GetMapping("/list")
@@ -77,18 +79,19 @@ public class AdminCompetitionController {
     @PutMapping("/update")
     @RequirePermission(PermissionCode.COMPETITION_UPDATE)
     public Result<CompetitionVo> updateCompetition(@RequestBody AdminSaveCompetitionDTO req){
-        CompetitionVo competition = competitionService.updateCompetition(req.getId(),req.getTitle(),req.getDescription(),req.getBeginTime(),req.getEndTime(),req.getPassword(),req.getNeedPassword(), req.getAntiCheatMode(), req.getParticipantType());
+        CompetitionVo competition = competitionService.updateCompetition(req.getId(),req.getTitle(),req.getDescription(),req.getBeginTime(),req.getEndTime(),req.getPassword(),req.getNeedPassword(), req.getParticipantType());
         return Result.Success(competition, "修改比赛信息成功");
     }
     @PostMapping("/add/problem")
     @RequirePermission(PermissionCode.COMPETITION_UPDATE)
     public Result<List<ProblemBasicVo>> addProblem(@RequestBody AdminAddProblemDTO req){
-        Long cid = Long.parseLong(req.getCid());
-        competitionProblemService.addRecord(Long.parseLong(req.getPid()), cid);
-        return Result.Success(getCompetitionProblemBasicList(cid), "添加题目至比赛中成功");
+        Long competitionId = Long.parseLong(req.getCompetitionId());
+        competitionProblemService.addRecord(Long.parseLong(req.getProblemId()), competitionId);
+        return Result.Success(getCompetitionProblemBasicList(competitionId), "添加题目至比赛中成功");
     }
     
     @GetMapping("/problems")
+    @RequirePermission(PermissionCode.COMPETITION_VIEW)
     public Result<List<ProblemBasicVo>> getAllProblems(){
         List<ProblemBasicVo> problems = problemService.getAllProblemBasicInfo();
         return Result.Success(problems, "获取题目列表成功");
@@ -97,69 +100,73 @@ public class AdminCompetitionController {
     @PostMapping("/add/problems/batch")
     @RequirePermission(PermissionCode.COMPETITION_UPDATE)
     public Result<List<ProblemBasicVo>> batchAddProblems(@RequestBody AdminBatchAddProblemDTO req){
-        Long cid = Long.parseLong(req.getCid());
-        for (String pid : req.getPids()) {
-            competitionProblemService.addRecord(Long.parseLong(pid), cid);
-        }
-        return Result.Success(getCompetitionProblemBasicList(cid), "批量添加题目至比赛中成功");
+        Long competitionId = Long.parseLong(req.getCompetitionId());
+        competitionProblemService.addRecords(competitionId,
+                req.getProblemIds().stream().map(Long::parseLong).toList());
+        return Result.Success(getCompetitionProblemBasicList(competitionId), "批量添加题目至比赛中成功");
     }
     
-    @DeleteMapping("/{cid}/problems/{pid}")
+    @DeleteMapping("/{competitionId}/problems/{problemId}")
     @RequirePermission(PermissionCode.COMPETITION_UPDATE)
-    public Result<List<ProblemBasicVo>> deleteProblemFromCompetition(@PathVariable Long cid, @PathVariable Long pid){
-        competitionProblemService.deleteProblemFromCompetition(pid, cid);
-        return Result.Success(getCompetitionProblemBasicList(cid), "从比赛中删除题目成功");
+    public Result<List<ProblemBasicVo>> deleteProblemFromCompetition(@PathVariable Long competitionId, @PathVariable Long problemId){
+        competitionProblemService.deleteProblemFromCompetition(problemId, competitionId);
+        return Result.Success(getCompetitionProblemBasicList(competitionId), "从比赛中删除题目成功");
     }
 
-    @PutMapping("/{cid}/problems/order")
+    @PutMapping("/{competitionId}/problems/order")
     @RequirePermission(PermissionCode.COMPETITION_UPDATE)
-    public Result<Void> reorderCompetitionProblems(@PathVariable Long cid, @RequestBody AdminReorderCompetitionProblemsDTO req){
-        competitionProblemService.reorderProblems(cid, req.getProblemIds());
+    public Result<Void> reorderCompetitionProblems(@PathVariable Long competitionId, @RequestBody AdminReorderCompetitionProblemsDTO req){
+        competitionProblemService.reorderProblems(competitionId, req.getProblemIds());
         return Result.Success("更新比赛题目顺序成功");
     }
     
-    @GetMapping("/{cid}/problems")
+    @GetMapping("/{competitionId}/problems")
     @RequirePermission(PermissionCode.COMPETITION_VIEW)
-    public Result<List<ProblemBasicVo>> getCompetitionProblems(@PathVariable Long cid){
-        return Result.Success(getCompetitionProblemBasicList(cid), "获取比赛题目列表成功");
+    public Result<List<ProblemBasicVo>> getCompetitionProblems(@PathVariable Long competitionId){
+        return Result.Success(getCompetitionProblemBasicList(competitionId), "获取比赛题目列表成功");
     }
 
-    private List<ProblemBasicVo> getCompetitionProblemBasicList(Long cid) {
-        List<CompetitionProblem> competitionProblems = competitionProblemService.getProblemList(cid);
+    private List<ProblemBasicVo> getCompetitionProblemBasicList(Long competitionId) {
+        List<CompetitionProblem> competitionProblems = competitionProblemService.getProblemList(competitionId);
+        Map<Long, ProblemBasicVo> basicMap = problemService.getProblemBasicMap(
+                competitionProblems.stream().map(CompetitionProblem::getProblemId).toList());
         return competitionProblems.stream()
                 .map(cp -> {
-                    ProblemVo problemVo = problemService.getProblemInfo(cp.getProblemId(), cid, null);
-                    return new ProblemBasicVo(problemVo.getId(), problemVo.getTitle(), problemVo.getDifficulty());
+                    ProblemBasicVo basic = basicMap.get(cp.getProblemId());
+                    if (basic == null) {
+                        throw new BusinessException("题目不存在或已被删除");
+                    }
+                    return basic;
                 })
-                .collect(java.util.stream.Collectors.toList());
+                .toList();
     }
 
-    @GetMapping("/{cid}/teams")
+    @GetMapping("/{competitionId}/teams")
     @RequirePermission(PermissionCode.COMPETITION_VIEW)
-    public Result<List<CompetitionTeamVo>> getCompetitionTeams(@PathVariable Long cid){
-        return Result.Success(competitionTeamService.getTeams(cid), "获取比赛队伍列表成功");
+    public Result<List<CompetitionTeamVo>> getCompetitionTeams(@PathVariable Long competitionId){
+        return Result.Success(competitionTeamService.getTeams(competitionId), "获取比赛队伍列表成功");
     }
 
-    @PostMapping("/{cid}/teams")
+    @PostMapping("/{competitionId}/teams")
     @RequirePermission(PermissionCode.COMPETITION_UPDATE)
-    public Result<List<CompetitionTeamVo>> saveCompetitionTeam(@PathVariable Long cid, @RequestBody AdminCompetitionTeamDTO req){
-        req.setCompetitionId(cid);
+    public Result<List<CompetitionTeamVo>> saveCompetitionTeam(@PathVariable Long competitionId, @RequestBody AdminCompetitionTeamDTO req){
+        req.setCompetitionId(competitionId);
         competitionTeamService.saveTeam(req);
-        return Result.Success(competitionTeamService.getTeams(cid), "保存比赛队伍成功");
+        return Result.Success(competitionTeamService.getTeams(competitionId), "保存比赛队伍成功");
     }
 
-    @PostMapping("/{cid}/teams/import")
+    @PostMapping("/{competitionId}/teams/import")
     @RequirePermission(PermissionCode.COMPETITION_UPDATE)
-    public Result<List<CompetitionTeamVo>> importCompetitionTeams(@PathVariable Long cid, @RequestBody List<AdminCompetitionTeamDTO> req){
-        competitionTeamService.importTeams(cid, req);
-        return Result.Success(competitionTeamService.getTeams(cid), "导入比赛队伍成功");
+    public Result<List<CompetitionTeamVo>> importCompetitionTeams(@PathVariable Long competitionId, @RequestBody List<AdminCompetitionTeamDTO> req){
+        competitionTeamService.importTeams(competitionId, req);
+        return Result.Success(competitionTeamService.getTeams(competitionId), "导入比赛队伍成功");
     }
 
-    @PostMapping("/{cid}/teams/import/excel")
+    @PostMapping("/{competitionId}/teams/import/excel")
     @RequirePermission(PermissionCode.COMPETITION_UPDATE)
-    public Result<List<CompetitionTeamVo>> importCompetitionTeamsExcel(@PathVariable Long cid, @RequestParam("file") MultipartFile file){
-        competitionTeamService.importTeamsFromExcel(cid, file);
-        return Result.Success(competitionTeamService.getTeams(cid), "Excel 导入比赛队伍成功");
+    public Result<List<CompetitionTeamVo>> importCompetitionTeamsExcel(@PathVariable Long competitionId, @RequestParam("file") MultipartFile file){
+        competitionTeamService.importTeamsFromExcel(competitionId, file);
+        return Result.Success(competitionTeamService.getTeams(competitionId), "Excel 导入比赛队伍成功");
     }
 
     @DeleteMapping("/teams/{teamId}")

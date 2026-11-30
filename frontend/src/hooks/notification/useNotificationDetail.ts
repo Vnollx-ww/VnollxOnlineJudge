@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { confirm } from '@/components';
@@ -13,27 +13,26 @@ export interface Notification {
   createTime: string;
 }
 
+const messageApi = {
+  success: (msg: string) => toast.success(msg),
+  error: (msg: string) => toast.error(msg),
+  warning: (msg: string) => toast(msg, { icon: '⚠️' }),
+  info: (msg: string) => toast(msg),
+};
+
+const dispatchNotificationUpdate = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('notification-updated'));
+  }
+};
+
 export const useNotificationDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [notification, setNotification] = useState<Notification | null>(null);
   const [loading, setLoading] = useState(false);
-  const modalContextHolder = null;
-  const messageApi = {
-    success: (msg: string) => toast.success(msg),
-    error: (msg: string) => toast.error(msg),
-    warning: (msg: string) => toast(msg, { icon: '⚠️' }),
-    info: (msg: string) => toast(msg),
-  };
-  const messageContextHolder = null;
 
-  const dispatchNotificationUpdate = () => {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('notification-updated'));
-    }
-  };
-
-  const loadDetail = async () => {
+  const loadDetail = useCallback(async () => {
     if (!id) return;
     setLoading(true);
     try {
@@ -50,7 +49,7 @@ export const useNotificationDetail = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -58,9 +57,8 @@ export const useNotificationDetail = () => {
       navigate('/login');
       return;
     }
-    loadDetail();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, navigate, messageApi]);
+    void loadDetail();
+  }, [id, navigate, loadDetail]);
 
   const handleMarkRead = async () => {
     if (!notification || notification.is_read) {
@@ -102,8 +100,6 @@ export const useNotificationDetail = () => {
     navigate,
     notification,
     loading,
-    modalContextHolder,
-    messageContextHolder,
     handleMarkRead,
     handleDelete,
   };

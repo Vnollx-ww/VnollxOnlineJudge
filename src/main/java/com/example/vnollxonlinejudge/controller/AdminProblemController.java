@@ -34,8 +34,8 @@ public class AdminProblemController {
 
     @GetMapping("/examples")
     @RequirePermission(PermissionCode.PROBLEM_VIEW)
-    public Result<List<ProblemExampleVo>> getProblemExamples(@RequestParam @NotNull Long pid) {
-        return Result.Success(problemExampleService.listByProblemIdForAdmin(pid), "获取题目样例成功");
+    public Result<List<ProblemExampleVo>> getProblemExamples(@RequestParam @NotNull Long problemId) {
+        return Result.Success(problemExampleService.listByProblemIdForAdmin(problemId), "获取题目样例成功");
     }
     @PostMapping(value ="/create", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RequirePermission(PermissionCode.PROBLEM_CREATE)
@@ -62,12 +62,12 @@ public class AdminProblemController {
     public Result<Long> getProblemCount(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String tag) {
-        Long pid = 0L;
+        Long problemId = 0L;
         if (keyword != null && !keyword.isEmpty() && keyword.chars().allMatch(Character::isDigit)) {
-            pid = Long.parseLong(keyword);
+            problemId = Long.parseLong(keyword);
         }
         return Result.Success(
-                problemService.getCount(keyword, pid, true, tag),
+                problemService.getCount(keyword, problemId, true, tag),
                 "获取题目总数成功");
     }
 
@@ -78,13 +78,13 @@ public class AdminProblemController {
             @RequestParam String offset,
             @RequestParam String size,
             @RequestParam(required = false) String tag) {
-        Long pid = 0L;
+        Long problemId = 0L;
         if (keyword != null && !keyword.isEmpty() && keyword.chars().allMatch(Character::isDigit)) {
-            pid = Long.parseLong(keyword);
+            problemId = Long.parseLong(keyword);
         }
         return Result.Success(
                 problemService.getProblemList(
-                        keyword, pid,
+                        keyword, problemId,
                         Integer.parseInt(offset), Integer.parseInt(size), true, tag),
                 "搜索题目成功");
     }

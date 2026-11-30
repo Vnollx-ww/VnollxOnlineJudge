@@ -52,22 +52,22 @@ public class AdminStatisticsController {
 
     /**
      * 学习数据分析（某用户的通过数、提交数、通过率、近期提交趋势、已通过题目列表）
-     * @param uid 用户ID，不传则使用当前登录用户
+     * @param userId 用户ID，不传则使用当前登录用户
      * @param days 近期天数，默认 30
      */
     @GetMapping("/learning")
     @RequirePermission(PermissionCode.SYSTEM_MONITOR)
     public Result<LearningAnalyticsVO> getLearningAnalytics(
-            @RequestParam(required = false) Long uid,
+            @RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "30") int days) {
-        Long userId = uid != null ? uid : UserContextHolder.getCurrentUserId();
-        if (userId == null) {
+        Long targetUserId = userId != null ? userId : UserContextHolder.getCurrentUserId();
+        if (targetUserId == null) {
             return Result.LogicError("请指定用户或登录后查看");
         }
         if (days <= 0 || days > 365) {
             days = 30;
         }
-        return Result.Success(statisticsService.getLearningAnalytics(userId, days), "获取成功");
+        return Result.Success(statisticsService.getLearningAnalytics(targetUserId, days), "获取成功");
     }
 
     /**

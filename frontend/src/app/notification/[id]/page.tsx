@@ -8,16 +8,12 @@ const NotificationDetail: React.FC = () => {
     navigate,
     notification,
     loading,
-    modalContextHolder,
-    messageContextHolder,
     handleMarkRead,
     handleDelete,
   } = useNotificationDetail();
 
   return (
     <div className="min-h-full w-full p-6" style={{ backgroundColor: 'var(--gemini-bg)' }}>
-      {modalContextHolder}
-      {messageContextHolder}
       <div className="w-full">
         <div className="gemini-card">
           {loading ? (

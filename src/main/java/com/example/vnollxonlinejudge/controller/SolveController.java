@@ -37,18 +37,16 @@ public class SolveController {
         Long userId=UserContextHolder.getCurrentUserId();
         solveService.createSolve(
                 req.getContent(),
-                req.getName(),
-                Long.parseLong(req.getPid()),
+                Long.parseLong(req.getProblemId()),
                 userId,
-                req.getTitle(),
-                req.getProblemName()
+                req.getTitle()
         );
         return Result.Success("创建题解成功");
     }
     @GetMapping("/list")
-    public Result<List<SolveVo>> getAllSolves(@RequestParam String pid){
+    public Result<List<SolveVo>> getAllSolves(@RequestParam String problemId){
 
-        return Result.Success(solveService.getAllSolves(Long.parseLong(pid)),"获取题解列表成功");
+        return Result.Success(solveService.getAllSolves(Long.parseLong(problemId)),"获取题解列表成功");
     }
 
     @GetMapping("/detail")

@@ -4,8 +4,8 @@ import lombok.Data;
 
 @Data
 public class SubmissionQuery {
-    private Long cid=0L;
-    private Long uid=0L;
+    private Long competitionId=0L;
+    private Long userId=0L;
     private String language;
     private String status;
     private String keyword;

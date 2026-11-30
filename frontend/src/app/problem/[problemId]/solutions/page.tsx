@@ -8,7 +8,7 @@ import { useSolutionList } from '@/hooks/solution/useSolutionList';
 const SolutionListPage: React.FC = () => {
   const {
     navigate,
-    pid,
+    problemId,
     solutions,
     loading,
     fetchError,
@@ -19,7 +19,7 @@ const SolutionListPage: React.FC = () => {
     getPreviewText,
   } = useSolutionList();
 
-  if (!pid) {
+  if (!problemId) {
     return (
       <div className="gemini-card text-center py-16">
         <div className="text-3xl font-bold mb-2" style={{ color: 'var(--gemini-error)' }}>404</div>
@@ -45,7 +45,7 @@ const SolutionListPage: React.FC = () => {
             <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
               <Button
                 icon={<ArrowLeft className="w-4 h-4" />}
-                onClick={() => navigate(`/problem/${pid}`)}
+                onClick={() => navigate(`/problem/${problemId}`)}
                 className="gemini-btn gemini-btn-outlined"
               >
                 返回题目详情
@@ -61,7 +61,7 @@ const SolutionListPage: React.FC = () => {
                 style={{ backgroundColor: 'var(--gemini-bg)' }}
               >
                 <span style={{ color: 'var(--gemini-text-tertiary)' }} className="text-sm">题目 ID</span>
-                <div className="text-xl font-bold" style={{ color: 'var(--gemini-accent-strong)' }}>{pid}</div>
+                <div className="text-xl font-bold" style={{ color: 'var(--gemini-accent-strong)' }}>{problemId}</div>
               </div>
               <div 
                 className="rounded-2xl px-6 py-4"
@@ -144,7 +144,7 @@ const SolutionListPage: React.FC = () => {
                           发布于 {dayjs(item.createTime).format('YYYY-MM-DD HH:mm')}
                         </div>
                       </div>
-                      <Tag color="blue">题目 #{item.pid}</Tag>
+                      <Tag color="blue">题目 #{item.problemId}</Tag>
                     </div>
                     <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4" style={{ color: 'var(--gemini-text-tertiary)' }} />

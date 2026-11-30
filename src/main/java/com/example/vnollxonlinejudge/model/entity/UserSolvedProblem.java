@@ -8,7 +8,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Table(name = "user_solver_problem")
+@Table(name = "user_solved_problem")
 @Data
 @Builder
 @NoArgsConstructor

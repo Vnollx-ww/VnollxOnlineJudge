@@ -17,7 +17,7 @@ public class UserTagServiceImpl extends ServiceImpl<UserTagMapper, UserTag> impl
     @Override
     public List<UserTag> getUserTagPassStatusList(Long userId) {
         QueryWrapper<UserTag> queryWrapper=new QueryWrapper<>();
-        queryWrapper.eq("uid",userId);
+        queryWrapper.eq("user_id",userId);
         return this.list();
     }
 
@@ -33,13 +33,13 @@ public class UserTagServiceImpl extends ServiceImpl<UserTagMapper, UserTag> impl
         for (String tag : tagList) {
             // 先查询记录是否存在
             UserTag userTag = this.lambdaQuery()
-                    .eq(UserTag::getUid, userId)
+                    .eq(UserTag::getUserId, userId)
                     .eq(UserTag::getTag, tag)
                     .one();
 
             if (userTag == null) {
                 UserTag newUserTag = new UserTag();
-                newUserTag.setUid(userId);
+                newUserTag.setUserId(userId);
                 newUserTag.setTag(tag);
                 newUserTag.setSubmitCount(1L);
                 newUserTag.setPassCount(isPass);

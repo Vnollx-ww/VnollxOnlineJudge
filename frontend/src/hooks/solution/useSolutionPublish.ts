@@ -6,7 +6,7 @@ import DOMPurify from 'dompurify';
 import hljs from 'highlight.js';
 import katex from 'katex';
 import { problemApi, solutionApi } from '@/lib';
-import { getUserInfo, isAuthenticated } from '@/utils/auth';
+import { isAuthenticated } from '@/utils/auth';
 
 marked.setOptions({ gfm: true, breaks: true });
 
@@ -29,7 +29,6 @@ export const useSolutionPublish = () => {
   const { problemId } = useParams<{ problemId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const pid = problemId;
   const problemTitleFromState = (location.state as LocationState)?.title;
   const [problemInfo, setProblemInfo] = useState<{ id?: string; title?: string } | null>(null);
   const [title, setTitle] = useState('');
@@ -39,11 +38,11 @@ export const useSolutionPublish = () => {
 
   const loadProblemInfo = async () => {
     if (problemTitleFromState) {
-      setProblemInfo({ id: pid, title: problemTitleFromState });
+      setProblemInfo({ id: problemId, title: problemTitleFromState });
       return;
     }
     try {
-      const data = await problemApi.get<{ id?: string; title?: string }>(pid);
+      const data = await problemApi.get<{ id?: string; title?: string }>(problemId);
       if (data.code === 200) setProblemInfo(data.data);
       else toast.error(data.msg || '获取题目信息失败');
     } catch {
@@ -57,14 +56,14 @@ export const useSolutionPublish = () => {
       navigate('/');
       return;
     }
-    if (!pid) {
+    if (!problemId) {
       toast.error('缺少题目 ID');
       navigate('/problems');
       return;
     }
     loadProblemInfo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pid]);
+  }, [problemId]);
 
   const charCount = content.length;
 
@@ -73,12 +72,11 @@ export const useSolutionPublish = () => {
     if (!content.trim()) { toast.error('请输入题解内容'); return; }
     setSubmitting(true);
     try {
-      const user = getUserInfo();
-      const payload = { pid, content, title, name: user?.name, problemName: problemInfo?.title };
+      const payload = { problemId, content, title };
       const data = await solutionApi.create(payload);
       if (data.code === 200) {
         toast.success('题解发布成功，审核通过后可见');
-        navigate(`/problem/${pid}/solutions`, { state: { title: problemInfo?.title } });
+        navigate(`/problem/${problemId}/solutions`, { state: { title: problemInfo?.title } });
       } else {
         toast.error(data.msg || '发布题解失败');
       }
@@ -108,7 +106,7 @@ export const useSolutionPublish = () => {
 
   return {
     navigate,
-    pid,
+    problemId,
     problemInfo,
     title,
     setTitle,

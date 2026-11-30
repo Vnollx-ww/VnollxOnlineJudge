@@ -28,7 +28,6 @@ public class XssFilter implements Filter {
             "/api/v1/problem/upload",
             "/api/v1/judge/submit",
             "/api/v1/judge/test",
-            "/api/v1/friend/message",
             "/api/v1/solve/create",
             // 管理端题目创建/更新：含 description、多组样例 JSON 等富文本，避免被 XSS 清洗破坏
             "/api/v1/admin/problem/create",

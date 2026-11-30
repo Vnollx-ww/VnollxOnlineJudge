@@ -1,28 +1,29 @@
 package com.example.vnollxonlinejudge.controller;
 
+import com.example.vnollxonlinejudge.annotation.RateLimit;
+import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.model.result.Result;
-import com.example.vnollxonlinejudge.model.dto.competition.AntiCheatReportDTO;
 import com.example.vnollxonlinejudge.model.dto.competition.ConfirmPasswordDTO;
 import com.example.vnollxonlinejudge.model.dto.competition.GetCompetitionStatusDTO;
-import com.example.vnollxonlinejudge.model.entity.User;
+import com.example.vnollxonlinejudge.model.entity.Competition;
 import com.example.vnollxonlinejudge.model.vo.competition.CompetitionRanklistVo;
 import com.example.vnollxonlinejudge.model.vo.competition.CompetitionVo;
 import com.example.vnollxonlinejudge.model.vo.competition.CompetitionProblemBriefVo;
 import com.example.vnollxonlinejudge.model.vo.problem.ProblemVo;
 import com.example.vnollxonlinejudge.model.vo.user.UserVo;
-import com.example.vnollxonlinejudge.service.CompetitionAntiCheatService;
+import com.example.vnollxonlinejudge.service.CompetitionAccessService;
+import com.example.vnollxonlinejudge.service.CompetitionProblemService;
 import com.example.vnollxonlinejudge.service.CompetitionService;
 import com.example.vnollxonlinejudge.service.CompetitionUserService;
 import com.example.vnollxonlinejudge.service.ProblemService;
-import com.example.vnollxonlinejudge.service.UserService;
-import jakarta.servlet.http.HttpServletRequest;
+import com.example.vnollxonlinejudge.utils.DateTimeUtils;
 import lombok.Setter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.ModelAndView;
 
 import com.example.vnollxonlinejudge.utils.UserContextHolder;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -30,87 +31,25 @@ import java.util.List;
 public class CompetitionController {
     private final CompetitionService competitionService;
     private final CompetitionUserService competitionUserService;
-    private final CompetitionAntiCheatService antiCheatService;
     private final ProblemService problemService;
-    private final UserService userService;
-    
+    private final CompetitionAccessService competitionAccessService;
+    private final CompetitionProblemService competitionProblemService;
+
     @Autowired
     public CompetitionController(
             CompetitionService competitionService,
             ProblemService problemService,
             CompetitionUserService competitionUserService,
-            CompetitionAntiCheatService antiCheatService,
-            UserService userService
+            CompetitionAccessService competitionAccessService,
+            CompetitionProblemService competitionProblemService
     ) {
         this.competitionService = competitionService;
         this.problemService = problemService;
         this.competitionUserService = competitionUserService;
-        this.antiCheatService = antiCheatService;
-        this.userService = userService;
+        this.competitionAccessService = competitionAccessService;
+        this.competitionProblemService = competitionProblemService;
     }
 
-    /** 比赛防作弊事件上报：用户侧调用 */
-    @PostMapping("/anti-cheat/report")
-    public Result<Void> reportAntiCheat(@RequestBody AntiCheatReportDTO req, HttpServletRequest request) {
-        Long userId = UserContextHolder.getCurrentUserId();
-        String userName = null;
-        if (userId != null) {
-            User u = userService.getUserEntityById(userId);
-            if (u != null) userName = u.getName();
-        }
-        String ip = extractIp(request);
-        String ua = request.getHeader("User-Agent");
-        antiCheatService.reportEvents(userId, userName, ip, ua, req);
-        return Result.Success("上报成功");
-    }
-
-    private String extractIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip != null && !ip.isEmpty()) {
-            int comma = ip.indexOf(',');
-            if (comma > 0) ip = ip.substring(0, comma);
-            return ip.trim();
-        }
-        ip = request.getHeader("X-Real-IP");
-        if (ip != null && !ip.isEmpty()) return ip;
-        return request.getRemoteAddr();
-    }
-    @GetMapping("/ranklist/{id}")
-    public ModelAndView competitionRankListDetail(@PathVariable Long id) {
-        CompetitionVo competition = competitionService.getCompetitionById(id);
-        ModelAndView modelAndView = new ModelAndView();
-        if (competition == null) {
-            modelAndView.setViewName("error/404");
-        } else {
-            modelAndView.addObject("competition", competition);
-            modelAndView.setViewName("competition_ranklist");
-        }
-        return modelAndView;
-    }
-    @GetMapping("/submission/{id}")
-    public ModelAndView competitionSubmissionDetail(@PathVariable Long id) {
-        CompetitionVo competition = competitionService.getCompetitionById(id);
-        ModelAndView modelAndView = new ModelAndView();
-        if (competition == null) {
-            modelAndView.setViewName("error/404");
-        } else {
-            modelAndView.addObject("competition", competition);
-            modelAndView.setViewName("competition_submission");
-        }
-        return modelAndView;
-    }
-    @GetMapping("/problem/{cid}/{pid}")
-    public ModelAndView competitionProblemDetail(@PathVariable Long cid, @PathVariable Long pid) {
-        ProblemVo problem= problemService.getProblemInfo(pid,cid,null);
-        ModelAndView modelAndView = new ModelAndView();
-        if (problem== null) {
-            modelAndView.setViewName("error/404");
-        } else {
-            modelAndView.addObject("competition_problem", problem);
-            modelAndView.setViewName("competition_problem");
-        }
-        return modelAndView;
-    }
     @GetMapping("/list")
     public Result<List<CompetitionVo>> getCompetitionList(){
 
@@ -127,54 +66,95 @@ public class CompetitionController {
         competitionService.checkParticipation(id, userId);
         return Result.Success("允许参加比赛");
     }
+    @GetMapping("/problem-detail")
+    public Result<ProblemVo> getProblemDetail(@RequestParam Long competitionId, @RequestParam Long problemId) {
+        Competition competition = competitionAccessService.requireAccess(competitionId, UserContextHolder.getCurrentUserId());
+        assertCompetitionStarted(competition);
+        if (!competitionProblemService.exists(competitionId, problemId)) {
+            throw new BusinessException("题目不存在或不属于该比赛");
+        }
+        ProblemVo problem = problemService.getProblemInfo(problemId, competitionId, null);
+        if (problem == null) {
+            throw new BusinessException("题目不存在或不属于该比赛");
+        }
+        return Result.Success(problem, "获取比赛题目成功");
+    }
+
     @GetMapping("/list-problem")
     public Result<List<CompetitionProblemBriefVo>> getProblemList(@RequestParam String id) {
         Long userId = UserContextHolder.getCurrentUserId();
+        Long competitionId = Long.parseLong(id);
+        Competition competition = competitionAccessService.requireAccess(competitionId, userId);
+        assertCompetitionStarted(competition);
         return Result.Success(
-                competitionService.getProblemList(Long.parseLong(id), userId),
+                competitionService.getProblemList(competitionId, userId),
                 "获取比赛题目列表成功");
+    }
+
+    private void assertCompetitionStarted(Competition competition) {
+        if (competition == null) {
+            return;
+        }
+        LocalDateTime begin = DateTimeUtils.parseOrNull(competition.getBeginTime());
+        if (begin != null && LocalDateTime.now(DateTimeUtils.BEIJING_ZONE).isBefore(begin)) {
+            throw new BusinessException("比赛尚未开始，请遵守规则");
+        }
     }
     @GetMapping("/list-user")
     public Result<List<UserVo>> getUserList(@RequestParam String id){
-
-        return Result.Success(competitionService.getUserList(Long.parseLong(id))
+        Long competitionId = Long.parseLong(id);
+        competitionAccessService.requireAccess(competitionId, UserContextHolder.getCurrentUserId());
+        return Result.Success(competitionService.getUserList(competitionId)
                 ,"获取比赛用户列表成功");
     }
     @GetMapping("/ranklist-detail")
     public Result<CompetitionRanklistVo> getRanklist(@RequestParam String id){
-        return Result.Success(competitionService.getRanklist(Long.parseLong(id))
+        Long competitionId = Long.parseLong(id);
+        competitionAccessService.requireAccess(competitionId, UserContextHolder.getCurrentUserId());
+        return Result.Success(competitionService.getRanklist(competitionId)
                 ,"获取比赛排行榜成功");
     }
     @GetMapping("/ranklist-submissions")
     public Result<List<CompetitionRanklistVo.SubmissionRankVo>> getRanklistSubmissions(@RequestParam String id, @RequestParam String userId){
-        return Result.Success(competitionService.getRanklistSubmissions(Long.parseLong(id), Long.parseLong(userId))
+        Long competitionId = Long.parseLong(id);
+        competitionAccessService.requireAccess(competitionId, UserContextHolder.getCurrentUserId());
+        return Result.Success(competitionService.getRanklistSubmissions(competitionId, Long.parseLong(userId))
                 ,"获取比赛排行榜提交详情成功");
     }
     @PostMapping("/confirm")
+    @RateLimit(key = "competition:confirm", time = 60, count = 5,
+            limitType = RateLimit.LimitType.USER, message = "密码错误次数过多，请稍后再试")
     public Result<Void> confirmPassword(@RequestBody ConfirmPasswordDTO req){
-        competitionService.confirmPassword(Long.parseLong(req.getId()),req.getPassword());
+        Long userId = UserContextHolder.getCurrentUserId();
+        competitionAccessService.confirm(Long.parseLong(req.getId()), req.getPassword(), userId);
         return Result.Success("密码正确，欢迎进入比赛");
+    }
+    @GetMapping("/{id}/access")
+    public Result<Boolean> hasAccess(@PathVariable Long id) {
+        return Result.Success(
+                competitionAccessService.hasAccess(id, UserContextHolder.getCurrentUserId()),
+                "获取比赛访问状态成功");
     }
     @PostMapping("/judgeIsOpen")
     public Result<Void> judgeIsOpenById(@RequestBody GetCompetitionStatusDTO req){
-        competitionService.judgeIsOpenById(req.getNow(),Long.parseLong(req.getId()));
+        competitionService.judgeIsOpenById(DateTimeUtils.nowString(), Long.parseLong(req.getId()));
         return Result.Success("比赛开放中");
     }
     @PostMapping("/judgeIsEnd")
     public Result<Void> judgeIsEndById(@RequestBody GetCompetitionStatusDTO req){
-        competitionService.judgeIsEndById(req.getNow(),Long.parseLong(req.getId()));
+        competitionService.judgeIsEndById(DateTimeUtils.nowString(), Long.parseLong(req.getId()));
         return Result.Success("比赛开放中");
     }
-    @PostMapping("/{cid}/finish")
-    public Result<Void> finishCompetition(@PathVariable Long cid){
+    @PostMapping("/{competitionId}/finish")
+    public Result<Void> finishCompetition(@PathVariable Long competitionId){
         Long userId = UserContextHolder.getCurrentUserId();
-        competitionUserService.finishCompetition(cid, userId);
+        competitionUserService.finishCompetition(competitionId, userId);
         return Result.Success("已结束比赛，无法再次提交");
     }
-    @GetMapping("/{cid}/finish/status")
-    public Result<Boolean> getFinishStatus(@PathVariable Long cid){
+    @GetMapping("/{competitionId}/finish/status")
+    public Result<Boolean> getFinishStatus(@PathVariable Long competitionId){
         Long userId = UserContextHolder.getCurrentUserId();
-        return Result.Success(competitionUserService.hasFinishedCompetition(cid, userId), "获取个人比赛结束状态成功");
+        return Result.Success(competitionUserService.hasFinishedCompetition(competitionId, userId), "获取个人比赛结束状态成功");
     }
     @GetMapping("/count")
     public Result<Long> getCompetitionCount(){

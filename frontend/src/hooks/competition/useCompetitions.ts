@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import dayjs from 'dayjs';
 import { competitionApi } from '@/lib';
 import { isAuthenticated } from '@/utils/auth';
+import { formatDateTimeShort, getCompetitionStatusLabel } from '@/utils/date';
 import type { ApiResponse } from '@/types';
 
 export interface Competition {
@@ -14,28 +16,13 @@ export interface Competition {
   number?: number;
 }
 
-export const calculateCompetitionStatus = (beginTime: string, endTime: string) => {
-  const now = new Date();
-  const begin = new Date(beginTime);
-  const end = new Date(endTime);
-  if (now < begin) return '暂未开始';
-  if (now < end) return '进行中';
-  return '已结束';
-};
+export const calculateCompetitionStatus = (beginTime: string, endTime: string) =>
+  getCompetitionStatusLabel(beginTime, endTime);
 
-export const formatCompetitionTime = (timeStr: string) => {
-  const date = new Date(timeStr);
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
+export const formatCompetitionTime = (timeStr: string) => formatDateTimeShort(timeStr);
 
 export const formatCompetitionDuration = (beginTime: string, endTime: string) => {
-  const diff = Math.max(0, new Date(endTime).getTime() - new Date(beginTime).getTime());
+  const diff = Math.max(0, dayjs(endTime).diff(dayjs(beginTime)));
   const days = Math.floor(diff / (1000 * 60 * 60 * 24));
   const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
   if (days > 0) return `${days}天${hours > 0 ? ` ${hours}小时` : ''}`;
@@ -56,7 +43,7 @@ export const useCompetitions = () => {
       const data = (await competitionApi.list<Competition[]>()) as ApiResponse<Competition[]>;
       if (data.code === 200) {
         const sorted = data.data.sort(
-          (a, b) => new Date(b.endTime).getTime() - new Date(a.endTime).getTime(),
+          (a, b) => dayjs(b.endTime).valueOf() - dayjs(a.endTime).valueOf(),
         );
         setAllCompetitions(sorted);
         setCompetitions(sorted);

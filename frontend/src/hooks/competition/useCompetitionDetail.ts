@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { antiCheatApi, competitionApi } from '@/lib';
+import dayjs from 'dayjs';
+import { competitionApi } from '@/lib';
 import { isAuthenticated } from '@/utils/auth';
+import { formatDateTimeShort, getCompetitionStatus } from '@/utils/date';
 import { useCompetitionFirstBloodWebSocket } from '@/hooks/competition/useCompetitionFirstBloodWebSocket';
 
 export interface Competition {
@@ -13,7 +15,6 @@ export interface Competition {
   beginTime: string;
   endTime: string;
   needPassword: boolean;
-  antiCheatMode?: 'NORMAL' | 'STRICT' | string;
 }
 
 export interface CompetitionProblem {
@@ -39,11 +40,7 @@ const calculateTimeRemaining = (diff: number): Countdown => {
   return { days, hours, minutes, seconds };
 };
 
-export const formatCompetitionDetailTime = (timeStr: string) => {
-  if (!timeStr) return '-';
-  const date = new Date(timeStr);
-  return date.toLocaleString('zh-CN');
-};
+export const formatCompetitionDetailTime = (timeStr: string) => formatDateTimeShort(timeStr);
 
 export const useCompetitionDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -61,9 +58,6 @@ export const useCompetitionDetail = () => {
   const [finishStatusLoaded, setFinishStatusLoaded] = useState(false);
   const [finishCompetitionLoading, setFinishCompetitionLoading] = useState(false);
   const [finishCompetitionModalOpen, setFinishCompetitionModalOpen] = useState(false);
-  const [fullscreenPromptOpen, setFullscreenPromptOpen] = useState(false);
-  const [fullscreenPromptDismissed, setFullscreenPromptDismissed] = useState(false);
-  const isStrictAntiCheat = competition?.antiCheatMode === 'STRICT';
   useCompetitionFirstBloodWebSocket(id, passwordVerified);
 
   const loadCompetition = async () => {
@@ -90,13 +84,27 @@ export const useCompetitionDetail = () => {
     }
   };
 
-  const checkPassword = () => {
-    if (competition && competition.needPassword) {
-      const verified = localStorage.getItem(`competition_${id}_verified`);
-      if (verified === 'true') setPasswordVerified(true);
-      else setPasswordModalVisible(true);
-    } else {
+  const checkPassword = async () => {
+    if (!competition) return;
+    if (!competition.needPassword) {
       setPasswordVerified(true);
+      return;
+    }
+    if (!isAuthenticated()) {
+      setPasswordVerified(false);
+      return;
+    }
+    try {
+      const data = await competitionApi.access(id);
+      if (data.code === 200 && data.data) {
+        setPasswordVerified(true);
+      } else {
+        setPasswordVerified(false);
+        setPasswordModalVisible(true);
+      }
+    } catch {
+      setPasswordVerified(false);
+      setPasswordModalVisible(true);
     }
   };
 
@@ -107,7 +115,6 @@ export const useCompetitionDetail = () => {
         toast.success('密码验证成功');
         setPasswordVerified(true);
         setPasswordModalVisible(false);
-        localStorage.setItem(`competition_${id}_verified`, 'true');
       } else {
         toast.error(data.msg || '密码错误');
       }
@@ -158,8 +165,6 @@ export const useCompetitionDetail = () => {
       if (data.code === 200) {
         setIsUserCompetitionEnded(true);
         setFinishCompetitionModalOpen(false);
-        setFullscreenPromptOpen(false);
-        if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
         toast.success('已结束本场比赛，后续无法再次提交');
       } else {
         toast.error(data.msg || '结束比赛失败');
@@ -171,51 +176,7 @@ export const useCompetitionDetail = () => {
     }
   };
 
-  const enterFullscreen = async () => {
-    try {
-      await document.documentElement.requestFullscreen();
-      setFullscreenPromptOpen(false);
-      setFullscreenPromptDismissed(false);
-    } catch {
-      toast.error('进入全屏失败，请检查浏览器权限后重试');
-    }
-  };
-
-  const reportFullscreenRefuse = async () => {
-    if (!id) return;
-    try {
-      await antiCheatApi.report({
-        competitionId: Number(id),
-        events: [
-          {
-            eventType: 'FULLSCREEN_EXIT',
-            startedAt: new Date().toISOString(),
-            endedAt: new Date().toISOString(),
-            durationSeconds: 0,
-            detailJson: JSON.stringify({ reason: 'REFUSE_FULLSCREEN' }),
-          },
-        ],
-      });
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleSkipFullscreen = async () => {
-    setFullscreenPromptOpen(false);
-    setFullscreenPromptDismissed(true);
-    await reportFullscreenRefuse();
-    toast.error('严格模式下未进入全屏，该行为会被记录');
-  };
-
   const handleOpenProblem = (problemId: number, event?: MouseEvent<HTMLButtonElement>) => {
-    if (isStrictAntiCheat && status === 'running' && !isUserCompetitionEnded && !document.fullscreenElement) {
-      void reportFullscreenRefuse();
-      setFullscreenPromptDismissed(false);
-      setFullscreenPromptOpen(true);
-      toast.error('严格模式下必须进入全屏模式后才能答题');
-      return;
-    }
     const problemUrl = `/competition/${id}/problem/${problemId}`;
     if (event?.ctrlKey) {
       window.open(problemUrl, '_blank', 'noopener,noreferrer');
@@ -226,17 +187,16 @@ export const useCompetitionDetail = () => {
 
   const updateCountdown = () => {
     if (!competition) return;
-    const now = new Date();
-    const beginTime = new Date(competition.beginTime);
-    const endTime = new Date(competition.endTime);
-    if (now < beginTime) {
-      setStatus('upcoming');
-      setCountdown(calculateTimeRemaining(beginTime.getTime() - now.getTime()));
-    } else if (now >= beginTime && now <= endTime) {
-      setStatus('running');
-      setCountdown(calculateTimeRemaining(endTime.getTime() - now.getTime()));
+    const now = dayjs();
+    const beginTime = dayjs(competition.beginTime);
+    const endTime = dayjs(competition.endTime);
+    const nextStatus = getCompetitionStatus(competition.beginTime, competition.endTime, now);
+    setStatus(nextStatus);
+    if (nextStatus === 'upcoming') {
+      setCountdown(calculateTimeRemaining(beginTime.valueOf() - now.valueOf()));
+    } else if (nextStatus === 'running') {
+      setCountdown(calculateTimeRemaining(endTime.valueOf() - now.valueOf()));
     } else {
-      setStatus('ended');
       setCountdown(null);
     }
   };
@@ -253,7 +213,7 @@ export const useCompetitionDetail = () => {
 
   useEffect(() => {
     if (competition) {
-      checkPassword();
+      void checkPassword();
       updateCountdown();
       loadFinishStatus();
       const timer = setInterval(updateCountdown, 1000);
@@ -266,47 +226,6 @@ export const useCompetitionDetail = () => {
     if (passwordVerified && competition) loadProblems();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [passwordVerified, competition]);
-
-  useEffect(() => {
-    if (
-      isStrictAntiCheat &&
-      status === 'running' &&
-      passwordVerified &&
-      finishStatusLoaded &&
-      !isUserCompetitionEnded &&
-      !fullscreenPromptDismissed &&
-      !document.fullscreenElement
-    ) {
-      setFullscreenPromptOpen(true);
-    } else {
-      setFullscreenPromptOpen(false);
-    }
-  }, [
-    isStrictAntiCheat,
-    status,
-    passwordVerified,
-    finishStatusLoaded,
-    isUserCompetitionEnded,
-    fullscreenPromptDismissed,
-  ]);
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      if (
-        isStrictAntiCheat &&
-        !document.fullscreenElement &&
-        status === 'running' &&
-        passwordVerified &&
-        finishStatusLoaded &&
-        !isUserCompetitionEnded
-      ) {
-        toast.error('你已退出全屏模式，该行为会被记录');
-        setFullscreenPromptOpen(true);
-      }
-    };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, [isStrictAntiCheat, status, passwordVerified, finishStatusLoaded, isUserCompetitionEnded]);
 
   return {
     id,
@@ -326,11 +245,8 @@ export const useCompetitionDetail = () => {
     finishCompetitionLoading,
     finishCompetitionModalOpen,
     setFinishCompetitionModalOpen,
-    fullscreenPromptOpen,
     handleVerifyPassword,
     handleFinishCompetition,
-    enterFullscreen,
-    handleSkipFullscreen,
     handleOpenProblem,
   };
 };

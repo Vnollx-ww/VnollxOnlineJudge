@@ -10,7 +10,7 @@ const { TextArea } = Input;
 const SolutionPublishPage: React.FC = () => {
   const {
     navigate,
-    pid,
+    problemId,
     problemInfo,
     title,
     setTitle,
@@ -32,7 +32,7 @@ const SolutionPublishPage: React.FC = () => {
           <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
             <Button
               icon={<ArrowLeft className="w-4 h-4" />}
-              onClick={() => navigate(`/problem/${pid}/solutions`, { state: { title: problemInfo?.title } })}
+              onClick={() => navigate(`/problem/${problemId}/solutions`, { state: { title: problemInfo?.title } })}
               className="gemini-btn gemini-btn-outlined"
             >
               返回题解列表
@@ -53,7 +53,7 @@ const SolutionPublishPage: React.FC = () => {
             <div>
               <h4 className="mb-2 text-lg font-semibold" style={{ color: 'var(--gemini-text-primary)' }}>题目信息</h4>
               <p style={{ color: 'var(--gemini-text-secondary)' }}>
-                {problemInfo ? `${problemInfo.title} (#${pid})` : '加载中...'}
+                {problemInfo ? `${problemInfo.title} (#${problemId})` : '加载中...'}
               </p>
             </div>
             <div>

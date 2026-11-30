@@ -35,18 +35,18 @@ export const useHome = () => {
       ]);
 
       setStats({
-        problemCount: problemRes.code === 200 ? problemRes.data : 1000,
-        userCount: userRes.code === 200 ? userRes.data : 5000,
-        submissionCount: submissionRes.code === 200 ? submissionRes.data : 50000,
-        competitionCount: competitionRes.code === 200 ? competitionRes.data : 100,
+        problemCount: problemRes.code === 200 ? problemRes.data : 0,
+        userCount: userRes.code === 200 ? userRes.data : 0,
+        submissionCount: submissionRes.code === 200 ? submissionRes.data : 0,
+        competitionCount: competitionRes.code === 200 ? competitionRes.data : 0,
       });
     } catch (error) {
       console.error('加载统计数据失败:', error);
       setStats({
-        problemCount: 1000,
-        userCount: 5000,
-        submissionCount: 50000,
-        competitionCount: 100,
+        problemCount: 0,
+        userCount: 0,
+        submissionCount: 0,
+        competitionCount: 0,
       });
     }
   };

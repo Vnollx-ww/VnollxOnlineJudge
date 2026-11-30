@@ -6,6 +6,7 @@ import PagePagination from '@/components/common/page-pagination';
 import SubmissionCodeBlock from '@/components/editor/submission-code-block';
 import MetricCard from '@/components/common/metric-card';
 import { JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badge';
+import { formatDateTime } from '@/utils/date';
 import { Button, Switch, Table, Modal } from '@/components';
 import { useSubmissions, type Submission } from '@/hooks/submission/useSubmissions';
 
@@ -56,13 +57,13 @@ const Submissions: React.FC = () => {
       key: 'problem',
       render: (_: unknown, record: Submission) => (
           <button
-              onClick={() => navigate(`/problem/${record.pid}`)}
+              onClick={() => navigate(`/problem/${record.problemId}`)}
               className="text-left transition-colors"
               style={{ color: 'var(--gemini-text-primary)' }}
               onMouseEnter={(e) => e.currentTarget.style.color = 'var(--gemini-accent-strong)'}
               onMouseLeave={(e) => e.currentTarget.style.color = 'var(--gemini-text-primary)'}
           >
-            #{record.pid} - {record.problemName || '未知题目'}
+            #{record.problemId} - {record.problemName || '未知题目'}
           </button>
       ),
     },
@@ -108,7 +109,7 @@ const Submissions: React.FC = () => {
       width: 180,
       render: (time: string) => {
         if (!time) return '-';
-        return <span className="text-sm" style={{ color: 'var(--gemini-text-disabled)' }}>{new Date(time).toLocaleString('zh-CN')}</span>;
+        return <span className="text-sm" style={{ color: 'var(--gemini-text-disabled)' }}>{formatDateTime(time)}</span>;
       },
     },
     {
@@ -206,16 +207,16 @@ const Submissions: React.FC = () => {
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 space-y-1">
                     <button
-                        onClick={() => navigate(`/problem/${currentSubmission.pid}`)}
+                        onClick={() => navigate(`/problem/${currentSubmission.problemId}`)}
                         className="text-left text-lg font-semibold truncate transition-colors hover:underline"
                         style={{ color: 'var(--gemini-accent-strong)' }}
                     >
-                      {currentSubmission.problemName || `题目 #${currentSubmission.pid}`}
+                      {currentSubmission.problemName || `题目 #${currentSubmission.problemId}`}
                     </button>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={{ color: 'var(--gemini-text-secondary)' }}>
                       <span>{currentSubmission.userName || '未知用户'}</span>
                       <span>·</span>
-                      <span>{currentSubmission.createTime ? new Date(currentSubmission.createTime).toLocaleString('zh-CN') : '未知时间'}</span>
+                      <span>{currentSubmission.createTime ? formatDateTime(currentSubmission.createTime) : '未知时间'}</span>
                       {currentSubmission.snowflakeId && (
                           <>
                             <span>·</span>

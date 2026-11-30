@@ -1,6 +1,7 @@
 package com.example.vnollxonlinejudge.controller;
 
 import com.example.vnollxonlinejudge.annotation.RequirePermission;
+import com.example.vnollxonlinejudge.utils.DateTimeUtils;
 import com.example.vnollxonlinejudge.model.base.PermissionCode;
 import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.model.entity.Notification;
@@ -42,7 +43,7 @@ public class AdminNotificationController {
         Notification notification = Notification.builder()
                 .title(req.getTitle())
                 .description(req.getDescription())
-                .createTime(req.getCreateTime())
+                .createTime(DateTimeUtils.nowString())
                 .build();
 
         return Result.Success(notificationService.sendTargetedNotification(notification, userId, req.getTargetUserIds()), "发送通知成功");

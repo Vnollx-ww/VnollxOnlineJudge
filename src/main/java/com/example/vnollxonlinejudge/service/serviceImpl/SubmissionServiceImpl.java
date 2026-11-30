@@ -1,18 +1,22 @@
 package com.example.vnollxonlinejudge.service.serviceImpl;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.TypeReference;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.vnollxonlinejudge.convert.SubmissionConvert;
+import com.example.vnollxonlinejudge.model.base.PermissionCode;
 import com.example.vnollxonlinejudge.model.entity.CompetitionProblem;
 import com.example.vnollxonlinejudge.model.entity.JudgeInfo;
-import com.example.vnollxonlinejudge.model.query.SubmissionQuery;
-import com.example.vnollxonlinejudge.model.vo.problem.ProblemVo;
-import com.example.vnollxonlinejudge.model.vo.submission.SubmissionVo;
+import com.example.vnollxonlinejudge.model.entity.Problem;
 import com.example.vnollxonlinejudge.model.entity.Submission;
+import com.example.vnollxonlinejudge.model.entity.User;
+import com.example.vnollxonlinejudge.model.query.SubmissionQuery;
+import com.example.vnollxonlinejudge.model.vo.competition.CompetitionProblemStatVo;
+import com.example.vnollxonlinejudge.model.vo.competition.CompetitionTeamVo;
+import com.example.vnollxonlinejudge.model.vo.competition.CompetitionVo;
+import com.example.vnollxonlinejudge.model.vo.submission.SubmissionVo;
 import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.mapper.SubmissionMapper;
 import com.example.vnollxonlinejudge.service.*;
@@ -28,8 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.example.vnollxonlinejudge.utils.GetScore.calculateScore;
-
 @Service
 public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submission> implements SubmissionService {
     private static final Logger logger = LoggerFactory.getLogger(SubmissionService.class);
@@ -38,12 +40,15 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
     private final UserService userService;
     private final CompetitionUserService competitionUserService;
     private final CompetitionService competitionService;
+    private final CompetitionAccessService competitionAccessService;
+    private final PermissionService permissionService;
     private final CompetitionTeamService competitionTeamService;
     private final SubmissionConvert submissionConvert;
     private final UserTagService userTagService;
     private final ProblemTagService problemTagService;
     private final CompetitionFirstBloodWebSocketHandler competitionFirstBloodWebSocketHandler;
     private final CompetitionProblemService competitionProblemService;
+    private final UserSolvedProblemService userSolvedProblemService;
 
     @Autowired
     public SubmissionServiceImpl(
@@ -52,50 +57,98 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
             UserService userService,
             CompetitionUserService competitionUserService,
             @Lazy CompetitionService competitionService,
+            CompetitionAccessService competitionAccessService,
+            PermissionService permissionService,
             CompetitionTeamService competitionTeamService,
             UserTagService userTagService,
             ProblemTagService problemTagService,
             SubmissionConvert submissionConvert,
             CompetitionFirstBloodWebSocketHandler competitionFirstBloodWebSocketHandler,
-            CompetitionProblemService competitionProblemService
+            CompetitionProblemService competitionProblemService,
+            UserSolvedProblemService userSolvedProblemService
     ) {
         this.problemService = problemService;
         this.redisService=redisService;
         this.userService=userService;
         this.competitionUserService=competitionUserService;
         this.competitionService=competitionService;
+        this.competitionAccessService=competitionAccessService;
+        this.permissionService=permissionService;
         this.competitionTeamService=competitionTeamService;
         this.userTagService=userTagService;
         this.problemTagService=problemTagService;
         this.submissionConvert=submissionConvert;
         this.competitionFirstBloodWebSocketHandler=competitionFirstBloodWebSocketHandler;
         this.competitionProblemService=competitionProblemService;
+        this.userSolvedProblemService=userSolvedProblemService;
     }
 
-    private static final String USER_PASS_COUNT_KEY = "competition_user_pass:%d:%s"; // cid:uid
-    private static final String USER_PENALTY_KEY = "competition_user_penalty:%d:%s"; // cid:uid
-    private static final String PROBLEM_PASS_KEY = "competition_problem_pass:%d:%d"; // cid:pid
-    private static final String PROBLEM_SUBMIT_KEY = "competition_problem_submit:%d:%d"; // cid:pid
-    private static final String RANKING_KEY = "competition_ranking:%d"; // cid
-    private static final String TIME_OUT_KEY = "competition_time_out:%d"; // cid
-    private static final String TIME_BEGIN_KEY="competition_time_begin:%d";
-    private static final long COMPETITION_CACHE_EXTRA_SECONDS = 60 * 60L;
+    /** 一血去重标记的过期时间：比赛结束后仍保留一段时间，避免同一题重复广播。 */
+    private static final long FIRST_BLOOD_TTL_SECONDS = 7L * 24 * 60 * 60;
 
-    public SubmissionVo getSubmissionById(Long id){
+    public SubmissionVo getSubmissionById(Long id, Long requesterUserId){
             Submission submission = this.getById(id);
             if (submission == null) {
                 throw  new BusinessException("提交记录不存在");
             }
-            return new SubmissionVo(submission);
+            if (isCompetitionSubmission(submission)) {
+                competitionAccessService.requireAccess(submission.getCompetitionId(), requesterUserId);
+            }
+            SubmissionVo vo = new SubmissionVo(submission);
+            if (!canViewCode(submission, requesterUserId, hasViewAll(requesterUserId))) {
+                vo.setCode(null);
+            }
+            return vo;
+    }
+
+    private boolean isCompetitionSubmission(Submission submission) {
+        return submission.getCompetitionId() != null && submission.getCompetitionId() > 0;
+    }
+
+    private boolean hasViewAll(Long requesterUserId) {
+        return requesterUserId != null
+                && permissionService.hasPermission(requesterUserId, PermissionCode.SUBMISSION_VIEW_ALL);
+    }
+
+    private boolean canViewCode(Submission submission, Long requesterUserId, boolean viewAll) {
+        if (!isCompetitionSubmission(submission)) {
+            return true;
+        }
+        if (requesterUserId != null && requesterUserId.equals(submission.getUserId())) {
+            return true;
+        }
+        return viewAll;
+    }
+
+    private void normalizeQuery(SubmissionQuery query) {
+        if (query.getPageNum() == null || query.getPageNum() < 1) {
+            query.setPageNum(1);
+        }
+        if (query.getPageSize() == null || query.getPageSize() < 1) {
+            query.setPageSize(20);
+        }
+        if (query.getPageSize() > 100) {
+            query.setPageSize(100);
+        }
+        if (query.getCompetitionId() == null || query.getCompetitionId() < 0) {
+            query.setCompetitionId(0L);
+        }
+        if (query.getUserId() != null && query.getUserId() < 0) {
+            query.setUserId(0L);
+        }
+        if (query.getKeyword() != null) {
+            String keyword = query.getKeyword().trim();
+            query.setKeyword(keyword.length() > 100 ? keyword.substring(0, 100) : keyword);
+        }
     }
 
     @Override
     public void addSubmission(Submission submission) {
         String option=submission.getLanguage();
-        String language = switch (option) {
+        String language = option == null ? "C++" : switch (option) {
             case "java" -> "Java";
             case "python" -> "Python";
-            case "golang" -> "Golang";
+            case "go", "golang" -> "Go";
             case "javascript" -> "JavaScript";
             default -> "C++";
         };
@@ -111,178 +164,192 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
     }
 
     @Override
-    public void processSubmission(JudgeInfo judgeinfo,String result) {
-        //初始化所有键和信息！！！
-        Long pid=judgeinfo.getPid();
-        Long uid=judgeinfo.getUid();
-        Long cid=judgeinfo.getCid();
-        String userName=judgeinfo.getUname();
-        String participantName=userName;
-        String participantDisplayName=userName;
-        String createTime=judgeinfo.getCreateTime();
-        ProblemVo problem;
-        String userPassKey = null,userPenaltyKey=null,rankingKey=null,problemPassKey=null,problemSubmitKey=null,timeOutKey=null,timeBeginKey=null;
-        boolean rankCompetition = cid != 0;
-        if (cid != 0) {
-            if ("TEAM".equalsIgnoreCase(competitionService.getCompetitionById(cid).getParticipantType())) {
+    public void processSubmission(JudgeInfo judgeinfo, String result) {
+        Long problemId = judgeinfo.getProblemId();
+        Long userId = judgeinfo.getUserId();
+        Long rawCompetitionId = judgeinfo.getCompetitionId();
+        long competitionId = rawCompetitionId == null ? 0L : rawCompetitionId;
+        Long snowflakeId = judgeinfo.getSnowflakeId();
+        if (problemId == null || userId == null) {
+            logger.warn("评测结果缺少 problemId/userId，跳过统计: snowflakeId={}", snowflakeId);
+            return;
+        }
+
+        boolean rankCompetition = competitionId > 0;
+        boolean teamCompetition = false;
+        String participantDisplayName = "";
+        if (rankCompetition) {
+            CompetitionVo competition;
+            try {
+                competition = competitionService.getCompetitionById(competitionId);
+            } catch (Exception e) {
+                logger.warn("比赛不存在或已删除，跳过比赛统计: competitionId={}, snowflakeId={}", competitionId, snowflakeId);
+                return;
+            }
+            teamCompetition = "TEAM".equalsIgnoreCase(competition.getParticipantType());
+            if (teamCompetition) {
                 Long teamId = judgeinfo.getTeamId();
                 if (teamId == null) {
                     // 管理员/超管在团队赛中没有队伍，仅作为测试提交，不计入排名与统计
-                    logger.info("团队赛提交缺少 teamId，跳过排名统计: snowflakeId={}, uid={}, cid={}",
-                            judgeinfo.getSnowflakeId(), uid, cid);
+                    logger.info("团队赛提交缺少 teamId，跳过排名统计: snowflakeId={}, userId={}, competitionId={}",
+                            snowflakeId, userId, competitionId);
                     rankCompetition = false;
                 } else {
-                    com.example.vnollxonlinejudge.model.vo.competition.CompetitionTeamVo teamVo = competitionTeamService.getTeamVoById(teamId);
+                    CompetitionTeamVo teamVo = competitionTeamService.getTeamVoById(teamId);
                     if (teamVo == null) {
-                        logger.warn("团队赛提交对应队伍不存在，跳过排名统计: snowflakeId={}, uid={}, cid={}, teamId={}",
-                                judgeinfo.getSnowflakeId(), uid, cid, teamId);
+                        logger.warn("团队赛提交对应队伍不存在，跳过排名统计: snowflakeId={}, userId={}, competitionId={}, teamId={}",
+                                snowflakeId, userId, competitionId, teamId);
                         rankCompetition = false;
                     } else {
                         participantDisplayName = teamVo.getTeamName();
                     }
                 }
             }
-            if (!rankCompetition) {
-                // 不参与排名（管理员等），跳过缓存初始化与 competition_user 写入
-                // 但仍需走下面的题目信息加载与个人统计逻辑（在 rankCompetition=false 时按非比赛分支处理）
-            } else {
-            timeOutKey=String.format(TIME_OUT_KEY,cid);
-            timeBeginKey=String.format(TIME_BEGIN_KEY,cid);
-            userPassKey = String.format(USER_PASS_COUNT_KEY, cid, participantName);
-            userPenaltyKey = String.format(USER_PENALTY_KEY, cid, participantName);
-            rankingKey = String.format(RANKING_KEY, cid);
-            problemPassKey = String.format(PROBLEM_PASS_KEY, cid, pid);
-            problemSubmitKey = String.format(PROBLEM_SUBMIT_KEY, cid, pid);
-            String endTimeStr=redisService.getValueByKey(timeOutKey);
-            Long ttlSeconds= TimeUtils.calculateTTL(endTimeStr);
-            redisService.setKey(userPassKey,"0",ttlSeconds + COMPETITION_CACHE_EXTRA_SECONDS);
-            redisService.setKey(userPenaltyKey,"0",ttlSeconds + COMPETITION_CACHE_EXTRA_SECONDS);
-            redisService.addToSetByKey(rankingKey,calculateScore(0L,0L),participantName,ttlSeconds + COMPETITION_CACHE_EXTRA_SECONDS);
-            // 每个提交者都需要在 competition_user 中存在一行，否则 5 分钟定时同步与比赛结束同步会因
-            // UPDATE 找不到行而静默失败，导致除首提者外所有人的成绩无法落库。
-            // createRecord 内部捕获 DuplicateKeyException，配合 (competition_id, user_id) 唯一索引，可幂等调用。
-            competitionUserService.createRecord(cid,uid,userName);
-            }
+        }
 
-        }
-        //初始化所有键和信息！！！
-        //获取题目信息！！！！
-        if (cid == 0) problem = problemService.getProblemInfo(pid,0L,null);
-        else{
-            String problemsJson = redisService.getValueByKey("competition:" + cid + ":problems");
-            TypeReference<Map<Long, ProblemVo>> typeRef = new TypeReference<Map<Long, ProblemVo>>() {
-            };
-            Map<Long, ProblemVo> problemMap = JSON.parseObject(problemsJson, typeRef);
-            problem = problemMap.get(pid);
-            if (problem == null) {
-                problem = problemService.getProblemInfo(pid,0L,null);
+        // 比赛统计以服务端用户名为准，避免请求体伪造身份影响展示与落库
+        String userName = null;
+        if (rankCompetition) {
+            User user = userService.getUserEntityById(userId);
+            if (user != null && user.getName() != null) {
+                userName = user.getName();
+            }
+            if (userName == null) {
+                userName = "";
+            }
+            // 幂等创建参赛记录（INSERT IGNORE），保证结算时能更新到对应行
+            competitionUserService.createRecord(competitionId, userId, userName);
+            if (!teamCompetition) {
+                participantDisplayName = userName;
             }
         }
-        //获取题目信息！！！！
-        boolean ok=problemService.isSolved(pid,uid,cid);
-        //提交后对题目提交数，用户提交数进行处理！！！！
-        if (result.equals("答案正确")) { //如果问题通过
-            if (!ok) { //是否首次通过：首次才更新 tag、solve 记录、榜单/罚时、一血
-                List<String> tagList=problemTagService.getTagNames(problem.getId());
-                userTagService.updateTagPassStatus(uid,tagList,1L);
-                problemService.addUserSolveRecord(pid,uid,cid,problem.getTitle()); //对问题添加通过记录
-                if (!rankCompetition) { //如果非比赛，或团队赛中管理员等无队伍的提交
-                    userService.updateSubmitCount(uid,1);//用户通过数加一，用户自己不太可能同时提交多次，所以无需加锁
-                    problemService.updatePassCount(pid,1);//题目通过数也加一
-                } else {
-                    String beginTimeStr=redisService.getValueByKey(timeBeginKey);
-                    Long penalty= TimeUtils.calculateMin(beginTimeStr,createTime);
-                    redisService.updateIfPass(userPassKey,userPenaltyKey,problemPassKey,problemSubmitKey,rankingKey,participantName,penalty);//如果是比赛那就需要更新缓存了
-                    pushCompetitionFirstBloodIfNeeded(cid, pid, problem.getTitle(), participantDisplayName, judgeinfo.getSnowflakeId());
-                }
-            } else { //已经 AC 过，再次 AC：只累加 submit 计数，不动榜单分数和罚时
+
+        Problem titleRow = problemService.getProblemTitleRow(problemId);
+        if (titleRow == null) {
+            logger.warn("题目不存在或已删除，跳过统计: problemId={}, snowflakeId={}", problemId, snowflakeId);
+            return;
+        }
+
+        if ("答案正确".equals(result)) {
+            // INSERT IGNORE 原子抢占首次通过：并发评测时只有一条能插入成功
+            boolean firstSolve = userSolvedProblemService.insertSolveRecordIfAbsent(userId, problemId, competitionId, titleRow.getTitle());
+            if (firstSolve) {
+                updateTagPassStatusSafely(userId, titleRow.getId(), 1L);
                 if (!rankCompetition) {
-                    userService.updateSubmitCount(uid,0);
-                    problemService.updatePassCount(pid,0);
+                    userService.updateSubmitCount(userId, 1);
+                    problemService.updatePassCount(problemId, 1);
                 } else {
-                    redisService.incrementProblemSubmit(problemSubmitKey);
+                    tryPushFirstBlood(competitionId, problemId, titleRow.getTitle(), participantDisplayName, snowflakeId);
+                }
+            } else if (!rankCompetition) {
+                userService.updateSubmitCount(userId, 0);
+                problemService.updatePassCount(problemId, 0);
+            }
+        } else {
+            boolean alreadySolved = false;
+            try {
+                alreadySolved = problemService.isSolved(problemId, userId, competitionId);
+            } catch (Exception e) {
+                logger.warn("查询历史通过记录失败: userId={}, problemId={}, competitionId={}", userId, problemId, competitionId, e);
+            }
+            if (!alreadySolved) {
+                // 未通过的提交只增加标签提交数，不能再增加通过数
+                updateTagPassStatusSafely(userId, titleRow.getId(), 0L);
+                if (!rankCompetition) {
+                    userService.updateSubmitCount(userId, 0);
+                    problemService.updatePassCount(problemId, 0);
                 }
             }
-        } else {//未通过
-            if (!ok){
-                List<String> tagList=problemTagService.getTagNames(problem.getId());
-                userTagService.updateTagPassStatus(uid,tagList,1L);
-            }
-            if (!rankCompetition) {
-                userService.updateSubmitCount(uid,0);//如果非比赛，提交总数加1
-                problemService.updatePassCount(pid,0);//问题提交数也加一
-            } else if (!ok) {
-                redisService.updateIfNoPass(userPenaltyKey,problemSubmitKey,userPassKey,rankingKey,participantName);//是比赛，而且之前也没通过，那就需要罚时了
-            } else { //比赛中已 AC 后再 WA：只让题目提交数 +1，不再罚时、不动榜单
-                redisService.incrementProblemSubmit(problemSubmitKey);
-            }
         }
     }
 
-    private void pushCompetitionFirstBloodIfNeeded(Long cid, Long pid, String problemTitle, String participantName, Long currentSnowflakeId) {
-        QueryWrapper<Submission> wrapper = new QueryWrapper<>();
-        wrapper.eq("cid", cid)
-                .eq("pid", pid)
-                .eq("status", "答案正确")
-                .orderByAsc("snowflake_id")
-                .orderByAsc("id")
-                .last("LIMIT 1");
-        Submission firstAccepted = this.baseMapper.selectOne(wrapper);
-        if (firstAccepted != null && Objects.equals(firstAccepted.getSnowflakeId(), currentSnowflakeId)) {
-            competitionFirstBloodWebSocketHandler.sendFirstBlood(cid, pid, getCompetitionProblemLabel(cid, pid), problemTitle, participantName);
+    /**
+     * 标签统计属于旁路数据，表上有 (userId, tag) 唯一键，并发提交可能冲突；
+     * 失败只记日志，不能影响比赛统计（solve 记录 / 一血已完成）。
+     */
+    private void updateTagPassStatusSafely(Long userId, Long problemId, long isPass) {
+        try {
+            List<String> tagList = problemTagService.getTagNames(problemId);
+            userTagService.updateTagPassStatus(userId, tagList, isPass);
+        } catch (Exception e) {
+            logger.error("更新用户标签统计失败: userId={}, problemId={}", userId, problemId, e);
         }
     }
 
-    private String getCompetitionProblemLabel(Long cid, Long pid) {
-        List<CompetitionProblem> problems = competitionProblemService.getProblemList(cid);
+    /**
+     * 一血广播：用 Redis SETNX 原子去重，只有第一个写入成功者广播。
+     * Redis 不可用时返回 false（失败关闭）；排行榜本身由 submission 表计算，不受影响。
+     */
+    private void tryPushFirstBlood(long competitionId, Long problemId, String problemTitle, String participantName, Long snowflakeId) {
+        String key = "competition_first_blood:" + competitionId + ":" + problemId;
+        boolean won = redisService.setIfAbsent(key, String.valueOf(snowflakeId), FIRST_BLOOD_TTL_SECONDS);
+        if (!won) {
+            return;
+        }
+        String displayName = participantName == null || participantName.isBlank() ? "某位选手" : participantName;
+        competitionFirstBloodWebSocketHandler.sendFirstBlood(
+                competitionId, problemId, getCompetitionProblemLabel(competitionId, problemId), problemTitle, displayName);
+    }
+
+    private String getCompetitionProblemLabel(Long competitionId, Long problemId) {
+        List<CompetitionProblem> problems = competitionProblemService.getProblemList(competitionId);
         for (int i = 0; i < problems.size(); i++) {
-            if (Objects.equals(problems.get(i).getProblemId(), pid)) {
+            if (Objects.equals(problems.get(i).getProblemId(), problemId)) {
                 return String.valueOf((char) ('A' + i));
             }
         }
         return "";
     }
     @Override
-    public void deleteSubmissionsByPid(Long pid) {
+    public void deleteSubmissionsByProblemId(Long problemId) {
         QueryWrapper<Submission>wrapper=new QueryWrapper<>();
-        wrapper.eq("pid",pid);
+        wrapper.eq("problem_id",problemId);
         this.baseMapper.delete(wrapper);
     }
 
     @Override
-    public List<SubmissionVo> getSubmissionList(SubmissionQuery submissionQuery) {
-        QueryWrapper<Submission> wrapper = buildQueryWrapper(submissionQuery);
+    public List<SubmissionVo> getSubmissionList(SubmissionQuery submissionQuery, Long requesterUserId) {
+        normalizeQuery(submissionQuery);
+        Long competitionId = submissionQuery.getCompetitionId();
+        if (competitionId != null && competitionId > 0) {
+            competitionAccessService.requireAccess(competitionId, requesterUserId);
+        } else if (requesterUserId == null) {
+            throw new BusinessException("请先登录");
+        }
 
+        QueryWrapper<Submission> wrapper = buildQueryWrapper(submissionQuery);
         wrapper.orderByDesc("snowflake_id").orderByDesc("id");
         Page<Submission> page = new Page<>(submissionQuery.getPageNum(), submissionQuery.getPageSize());
         Page<Submission> result = this.page(page, wrapper);
 
         List<Submission> records = result.getRecords();
         List<SubmissionVo> submissionVos = submissionConvert.toVoList(records);
-        if (submissionQuery.getCid() != null && submissionQuery.getCid() != 0) {
+        if (competitionId != null && competitionId > 0) {
             boolean teamCompetition = "TEAM".equalsIgnoreCase(
-                    competitionService.getCompetitionById(submissionQuery.getCid()).getParticipantType()
+                    competitionService.getCompetitionById(competitionId).getParticipantType()
             );
             if (teamCompetition) {
-                Map<Long, String> teamNameCache = new HashMap<>();
+                Set<Long> teamIds = records.stream()
+                        .map(Submission::getTeamId)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet());
+                Map<Long, String> teamNames = competitionTeamService.getTeamNamesByIds(teamIds);
                 for (int i = 0; i < records.size(); i++) {
                     Long teamId = records.get(i).getTeamId();
                     if (teamId == null) continue;
-                    String teamName = teamNameCache.computeIfAbsent(teamId, tid -> {
-                        com.example.vnollxonlinejudge.model.vo.competition.CompetitionTeamVo teamVo = competitionTeamService.getTeamVoById(tid);
-                        return teamVo != null ? teamVo.getTeamName() : null;
-                    });
+                    String teamName = teamNames.get(teamId);
                     if (teamName != null) {
                         submissionVos.get(i).setUserName(teamName);
                     }
                 }
             }
-            Long currentUserId = UserContextHolder.getCurrentUserId();
-            submissionVos.forEach(submissionVo -> {
-                if (currentUserId == null || !currentUserId.equals(submissionVo.getUid())) {
-                    submissionVo.setCode(null);
-                }
-            });
+        }
+
+        boolean viewAll = hasViewAll(requesterUserId);
+        for (int i = 0; i < records.size(); i++) {
+            if (!canViewCode(records.get(i), requesterUserId, viewAll)) {
+                submissionVos.get(i).setCode(null);
+            }
         }
         fillQueueAhead(records, submissionVos);
         return submissionVos;
@@ -326,41 +393,94 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
     }
 
     @Override
-    public Long getCount(SubmissionQuery submissionQuery) {
+    public Long getCount(SubmissionQuery submissionQuery, Long requesterUserId) {
+        normalizeQuery(submissionQuery);
+        if (submissionQuery.getCompetitionId() != null && submissionQuery.getCompetitionId() > 0) {
+            competitionAccessService.requireAccess(submissionQuery.getCompetitionId(), requesterUserId);
+        }
         QueryWrapper<Submission> wrapper = buildQueryWrapper(submissionQuery);
         return this.count(wrapper);
     }
 
     @Override
-    public void deleteSubmissionsByCid(Long cid) {
+    public void deleteSubmissionsByCompetitionId(Long competitionId) {
         QueryWrapper<Submission> wrapper=new QueryWrapper<>();
-        wrapper.eq("cid",cid);
+        wrapper.eq("competition_id",competitionId);
         this.baseMapper.delete(wrapper);
     }
 
     @Override
-    public void updateSubmissionJudgeStatusBySnowflake(Long snowflakeId, String judgeStatus, Long time, Long memory, String errorInfo, Integer passCount, Integer testCount) {
-        QueryWrapper<Submission> wrapper=new QueryWrapper<>();
-        wrapper.eq("snowflake_id",snowflakeId);
-        Submission submission=this.baseMapper.selectOne(wrapper);
-        submission.setStatus(judgeStatus);
-        submission.setMemory(memory);
-        submission.setTime(time);
-        submission.setErrorInfo(errorInfo);
-        submission.setPassCount(passCount);
-        submission.setTestCount(testCount);
-        this.updateById(submission);
+    public boolean updateSubmissionJudgeStatusBySnowflake(Long snowflakeId, String judgeStatus, Long time, Long memory, String errorInfo, Integer passCount, Integer testCount) {
+        if (snowflakeId == null) {
+            return false;
+        }
+        LambdaUpdateWrapper<Submission> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(Submission::getSnowflakeId, snowflakeId)
+                .set(Submission::getStatus, judgeStatus)
+                .set(time != null, Submission::getTime, time)
+                .set(memory != null, Submission::getMemory, memory)
+                .set(errorInfo != null, Submission::getErrorInfo, errorInfo)
+                .set(passCount != null, Submission::getPassCount, passCount)
+                .set(testCount != null, Submission::getTestCount, testCount);
+        return this.update(wrapper);
+    }
+
+    @Override
+    public boolean tryMarkJudging(Long snowflakeId, boolean allowJudgingStatus) {
+        if (snowflakeId == null) {
+            return false;
+        }
+        List<String> allowedStatuses = allowJudgingStatus
+                ? List.of("等待评测", "评测中")
+                : List.of("等待评测");
+        LambdaUpdateWrapper<Submission> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(Submission::getSnowflakeId, snowflakeId)
+                .in(Submission::getStatus, allowedStatuses)
+                .set(Submission::getStatus, "评测中");
+        return this.update(wrapper);
+    }
+
+    @Override
+    public boolean markJudgeErrorIfPending(Long snowflakeId, String errorInfo) {
+        if (snowflakeId == null) {
+            return false;
+        }
+        LambdaUpdateWrapper<Submission> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(Submission::getSnowflakeId, snowflakeId)
+                .in(Submission::getStatus, List.of("等待评测", "评测中"))
+                .set(Submission::getStatus, "判题错误");
+        if (errorInfo != null) {
+            wrapper.set(Submission::getErrorInfo, errorInfo);
+        }
+        return this.update(wrapper);
+    }
+
+    @Override
+    public Map<Long, CompetitionProblemStatVo> getProblemStats(Long competitionId, boolean team) {
+        Map<Long, CompetitionProblemStatVo> result = new HashMap<>();
+        if (competitionId == null) {
+            return result;
+        }
+        List<CompetitionProblemStatVo> stats = team
+                ? this.baseMapper.countProblemStatsByTeam(competitionId)
+                : this.baseMapper.countProblemStatsByUser(competitionId);
+        if (stats != null) {
+            for (CompetitionProblemStatVo stat : stats) {
+                if (stat.getProblemId() != null) {
+                    result.put(stat.getProblemId(), stat);
+                }
+            }
+        }
+        return result;
     }
 
 
     private QueryWrapper<Submission> buildQueryWrapper(SubmissionQuery query) {
         QueryWrapper<Submission> wrapper = new QueryWrapper<>();
 
-        if (query.getCid() != null ) {
-            wrapper.eq("cid", query.getCid());
-        }
-        if (query.getUid() != null && query.getUid() != 0) {
-            wrapper.eq("uid", query.getUid());
+        wrapper.eq("competition_id", query.getCompetitionId() == null ? 0L : query.getCompetitionId());
+        if (query.getUserId() != null && query.getUserId() != 0) {
+            wrapper.eq("user_id", query.getUserId());
         }
         if (StringUtils.isNotBlank(query.getLanguage())) {
             wrapper.eq("language", query.getLanguage());
@@ -372,7 +492,7 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
             String keyword = query.getKeyword();
             wrapper.and(w -> {
                 if (keyword.matches("^-?\\d+$")) {
-                    w.eq("pid", Long.parseLong(keyword)).or();
+                    w.eq("problem_id", Long.parseLong(keyword)).or();
                 }
                 w.like("user_name", keyword)
                         .or()

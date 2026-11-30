@@ -1,13 +1,8 @@
 import axios from 'axios';
 import type { AxiosResponse, InternalAxiosRequestConfig, AxiosInstance, AxiosRequestConfig } from 'axios';
+import type { ApiResponse } from '../types';
 
-// API 响应类型
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export interface ApiResponse<T = any> {
-  code: number;
-  data: T;
-  msg?: string;
-}
+export type { ApiResponse } from '../types';
 
 // 创建 axios 实例
 const axiosInstance: AxiosInstance = axios.create({

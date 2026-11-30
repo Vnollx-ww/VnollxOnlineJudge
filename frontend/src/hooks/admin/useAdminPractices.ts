@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { adminPracticeApi } from '@/lib';
+import { formatDateTimeShort } from '@/utils/date';
 import type { ApiResponse } from '@/types';
 
 export interface Practice {
@@ -74,6 +75,12 @@ export const useAdminPractices = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, pageSize, keyword]);
 
+  useEffect(() => {
+    if (!loading && practices.length === 0 && currentPage > 1 && total > 0) {
+      setCurrentPage((page) => Math.max(1, page - 1));
+    }
+  }, [loading, practices.length, currentPage, total]);
+
   const handleAdd = () => {
     setEditingPractice(null);
     setPracticeForm(defaultPracticeForm);
@@ -95,8 +102,7 @@ export const useAdminPractices = () => {
       const data = (await adminPracticeApi.delete(id)) as ApiResponse;
       if (data.code === 200) {
         toast.success('删除练习成功');
-        setPractices((current) => current.filter((practice) => practice.id !== id));
-        setTotal((current) => Math.max(0, current - 1));
+        await loadPractices();
       } else {
         toast.error((data as any).msg || '删除失败');
       }
@@ -189,14 +195,7 @@ export const useAdminPractices = () => {
       if (data.code === 200) {
         toast.success(editingPractice ? '更新练习成功' : '创建练习成功');
         setModalVisible(false);
-        if (data.data) {
-          if (editingPractice) {
-            setPractices((current) => current.map((practice) => (practice.id === data.data!.id ? data.data! : practice)));
-          } else {
-            setPractices((current) => [data.data!, ...current].slice(0, pageSize));
-            setTotal((current) => current + 1);
-          }
-        }
+        await loadPractices();
       } else {
         toast.error((data as any).msg || '操作失败');
       }
@@ -218,10 +217,7 @@ export const useAdminPractices = () => {
     setConfirmModalVisible(false);
   };
 
-  const formatTime = (timeStr: string) => {
-    if (!timeStr) return '-';
-    return new Date(timeStr).toLocaleString('zh-CN');
-  };
+  const formatTime = (timeStr: string) => formatDateTimeShort(timeStr);
 
   const filteredProblems = allProblems.filter((p) => {
     if (!problemSearchKeyword) return true;

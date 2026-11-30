@@ -1,9 +1,10 @@
 package com.example.vnollxonlinejudge.consumer;
 
-import com.example.vnollxonlinejudge.judge.AgentSubmitRequest;
-import com.example.vnollxonlinejudge.judge.JudgeAgentClient;
+import com.example.vnollxonlinejudge.judge.JudgeRequest;
 import com.example.vnollxonlinejudge.judge.JudgeStatusDescriber;
-import com.example.vnollxonlinejudge.model.entity.*;
+import com.example.vnollxonlinejudge.judge.engine.JudgeEngine;
+import com.example.vnollxonlinejudge.model.entity.JudgeInfo;
+import com.example.vnollxonlinejudge.model.entity.Problem;
 import com.example.vnollxonlinejudge.model.result.RunResult;
 import com.example.vnollxonlinejudge.service.ProblemService;
 import com.example.vnollxonlinejudge.service.SubmissionService;
@@ -16,7 +17,6 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -24,9 +24,12 @@ import java.util.Map;
 @Component
 public class JudgeConsumer {
     private static final Logger logger = LoggerFactory.getLogger(JudgeConsumer.class);
+    /** 面向用户的判题失败文案；内部异常只记服务端日志，不写库、不下发。 */
+    private static final String JUDGE_ERROR_DESCRIPTION = "评测服务内部异常，请稍后重试或联系管理员。";
+
     private final ObjectMapper objectMapper;
     private final SubmissionService submissionService;
-    private final JudgeAgentClient judgeAgentClient;
+    private final JudgeEngine judgeEngine;
     private final JudgeWebSocketHandler judgeWebSocketHandler;
     private final ProblemService problemService;
 
@@ -34,89 +37,120 @@ public class JudgeConsumer {
     public JudgeConsumer(
             ObjectMapper objectMapper,
             SubmissionService submissionService,
-            JudgeAgentClient judgeAgentClient,
+            JudgeEngine judgeEngine,
             JudgeWebSocketHandler judgeWebSocketHandler,
             ProblemService problemService
     ){
         this.objectMapper=objectMapper;
         this.submissionService=submissionService;
-        this.judgeAgentClient=judgeAgentClient;
+        this.judgeEngine=judgeEngine;
         this.judgeWebSocketHandler = judgeWebSocketHandler;
         this.problemService = problemService;
     }
-    @RabbitListener(queues = "submissionQueue")
+    @RabbitListener(queues = "submissionQueue", containerFactory = "judgeListenerContainerFactory")
     public void handleSubmission(Message message)  {
-
+        JudgeInfo judgeInfo = null;
         try {
-            logger.info("Received message from judgeQueue");
-            JudgeInfo judgeInfo = objectMapper.readValue(
-                    message.getBody(),
-                    JudgeInfo.class
-            );
-            logger.info("Processing submission: snowflakeId={}, uid={}", judgeInfo.getSnowflakeId(), judgeInfo.getUid());
-
-            Problem problem = problemService.getById(judgeInfo.getPid());
-            submissionService.updateSubmissionJudgeStatusBySnowflake(judgeInfo.getSnowflakeId(), "评测中", null, null, null, null, null);
-            sendUpdate(judgeInfo, "评测中", null, null, null, null, null);
-
-            AgentSubmitRequest req = new AgentSubmitRequest();
-            req.setSubmissionId(judgeInfo.getSnowflakeId());
-            req.setProblemId(judgeInfo.getPid());
-            req.setLanguage(judgeInfo.getLanguage());
-            req.setCode(judgeInfo.getCode());
-            req.setTimeLimit(judgeInfo.getTime());
-            req.setMemoryLimit(judgeInfo.getMemory());
-            if (problem != null) {
-                req.setJudgeMode(problem.getJudgeMode());
-                req.setCheckerFile(problem.getCheckerFile());
-                req.setFloatTolerance(problem.getFloatTolerance());
-                Integer version = problem.getVersion();
-                req.setDataVersion(version != null ? String.valueOf(version) : "1");
-            } else {
-                req.setDataVersion("1");
+            judgeInfo = objectMapper.readValue(message.getBody(), JudgeInfo.class);
+            handle(judgeInfo, message.getMessageProperties().isRedelivered());
+        } catch (Exception e) {
+            logger.error("处理评测消息失败: snowflakeId={}",
+                    judgeInfo != null ? judgeInfo.getSnowflakeId() : null, e);
+            if (judgeInfo != null) {
+                // 评测服务失败：把仍在等待/评测中的提交标记为“判题错误”
+                markJudgeError(judgeInfo);
             }
-            RunResult result = judgeAgentClient.submit(req);
-            // 获取错误信息（如果有）
-            String errorInfo = null;
-            String actualOutput = null;
-            if (result.getFiles() != null) {
-                if (result.getFiles().getStderr() != null) {
-                    errorInfo = result.getFiles().getStderr();
-                }
-                if (result.getFiles().getStdout() != null) {
-                    actualOutput = result.getFiles().getStdout();
-                }
-            }
-            boolean competition = judgeInfo.getCid() != null && judgeInfo.getCid() != 0;
-            String storedError = competition ? null : errorInfo;
-            Integer storedPass = competition ? null : result.getPassCount();
-            Integer storedTest = competition ? null : result.getTestCount();
-            // 失败用例的输入 / 期望输出 / 用户实际输出：仅非比赛、非 AC 时随 WebSocket 推送给前端，不入库
-            String pushCaseInput = null;
-            String pushCaseExpected = null;
-            String pushActualOutput = null;
-            if (!competition && !"答案正确".equals(result.getStatus())) {
-                pushCaseInput = result.getCaseInput();
-                pushCaseExpected = result.getCaseExpected();
-                pushActualOutput = truncate(actualOutput, 400);
-            }
-            submissionService.updateSubmissionJudgeStatusBySnowflake(
-                    judgeInfo.getSnowflakeId(),
-                    result.getStatus(),
-                    result.getRunTime(),
-                    result.getMemory(),
-                    storedError,
-                    storedPass,
-                    storedTest
-            );
-            submissionService.processSubmission(judgeInfo,result.getStatus());
-            sendUpdate(judgeInfo, result.getStatus(), result.getRunTime(), result.getMemory(), storedError, storedPass, storedTest,
-                    pushCaseInput, pushCaseExpected, pushActualOutput);
-            logger.info("评测完成: snowflakeId={}", judgeInfo.getSnowflakeId());
+            // 不重新抛出：消息会被 ack，避免毒消息无限重投；失败状态已经落库
+        }
+    }
 
-        } catch (IOException e) {
-            logger.error("消息反序列化失败：",e);
-            throw new RuntimeException("消息反序列化失败", e);
+    private void handle(JudgeInfo judgeInfo, boolean redelivered) {
+        logger.info("Received message from judgeQueue");
+        logger.info("Processing submission: snowflakeId={}, userId={}", judgeInfo.getSnowflakeId(), judgeInfo.getUserId());
+
+        // 原子地切换为“评测中”：重复投递且已出最终结果的消息直接跳过，避免重复评测
+        if (!submissionService.tryMarkJudging(judgeInfo.getSnowflakeId(), redelivered)) {
+            logger.info("提交已不在等待/评测中状态，跳过重复消息: snowflakeId={}", judgeInfo.getSnowflakeId());
+            return;
+        }
+        sendUpdate(judgeInfo, "评测中", null, null, null, null, null);
+
+        Problem problem = problemService.getById(judgeInfo.getProblemId());
+
+        JudgeRequest req = new JudgeRequest();
+        req.setSubmissionId(judgeInfo.getSnowflakeId());
+        req.setProblemId(judgeInfo.getProblemId());
+        req.setLanguage(judgeInfo.getLanguage());
+        req.setCode(judgeInfo.getCode());
+        req.setTimeLimit(judgeInfo.getTime());
+        req.setMemoryLimit(judgeInfo.getMemory());
+        if (problem != null) {
+            req.setJudgeMode(problem.getJudgeMode());
+            req.setCheckerFile(problem.getCheckerFile());
+            req.setFloatTolerance(problem.getFloatTolerance());
+            Integer version = problem.getVersion();
+            req.setDataVersion(version != null ? String.valueOf(version) : "1");
+        } else {
+            req.setDataVersion("1");
+        }
+        RunResult result = judgeEngine.runJudge(req);
+        // 获取错误信息（如果有）
+        String errorInfo = null;
+        String actualOutput = null;
+        if (result.getFiles() != null) {
+            if (result.getFiles().getStderr() != null) {
+                errorInfo = result.getFiles().getStderr();
+            }
+            if (result.getFiles().getStdout() != null) {
+                actualOutput = result.getFiles().getStdout();
+            }
+        }
+        boolean competition = judgeInfo.getCompetitionId() != null && judgeInfo.getCompetitionId() != 0;
+        String storedError = competition ? null : errorInfo;
+        Integer storedPass = competition ? null : result.getPassCount();
+        Integer storedTest = competition ? null : result.getTestCount();
+        // 失败用例的输入 / 期望输出 / 用户实际输出：仅非比赛、非 AC 时随 WebSocket 推送给前端，不入库
+        String pushCaseInput = null;
+        String pushCaseExpected = null;
+        String pushActualOutput = null;
+        if (!competition && !"答案正确".equals(result.getStatus())) {
+            pushCaseInput = result.getCaseInput();
+            pushCaseExpected = result.getCaseExpected();
+            pushActualOutput = truncate(actualOutput, 400);
+        }
+        boolean updated = submissionService.updateSubmissionJudgeStatusBySnowflake(
+                judgeInfo.getSnowflakeId(),
+                result.getStatus(),
+                result.getRunTime(),
+                result.getMemory(),
+                storedError,
+                storedPass,
+                storedTest
+        );
+        if (!updated) {
+            logger.warn("评测结果写入失败，提交记录可能已被删除: snowflakeId={}", judgeInfo.getSnowflakeId());
+        }
+        // 后处理（比赛统计/标签/一血）失败绝不能覆盖已经得出的评测结果；
+        // 比赛榜单/统计均从 submission 表派生，后处理失败不影响名次。
+        try {
+            submissionService.processSubmission(judgeInfo, result.getStatus());
+        } catch (Exception e) {
+            logger.error("评测后处理失败（不影响评测结果）: snowflakeId={}", judgeInfo.getSnowflakeId(), e);
+        }
+        sendUpdate(judgeInfo, result.getStatus(), result.getRunTime(), result.getMemory(), storedError, storedPass, storedTest,
+                pushCaseInput, pushCaseExpected, pushActualOutput);
+        logger.info("评测完成: snowflakeId={}", judgeInfo.getSnowflakeId());
+    }
+
+    private void markJudgeError(JudgeInfo judgeInfo) {
+        if (judgeInfo.getSnowflakeId() == null) {
+            return;
+        }
+        try {
+            submissionService.markJudgeErrorIfPending(judgeInfo.getSnowflakeId(), JUDGE_ERROR_DESCRIPTION);
+            sendUpdate(judgeInfo, "判题错误", null, null, null, null, null);
+        } catch (Exception e) {
+            logger.error("标记判题错误失败: snowflakeId={}", judgeInfo.getSnowflakeId(), e);
         }
     }
 
@@ -143,7 +177,7 @@ public class JudgeConsumer {
             if (actualOutput != null) data.put("actualOutput", actualOutput);
 
             String json = objectMapper.writeValueAsString(data);
-            judgeWebSocketHandler.sendMessageToUser(judgeInfo.getUid(), json);
+            judgeWebSocketHandler.sendMessageToUser(judgeInfo.getUserId(), json);
         } catch (Exception e) {
             logger.error("Failed to send WebSocket update", e);
         }

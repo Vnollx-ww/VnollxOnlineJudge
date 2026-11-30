@@ -55,7 +55,7 @@ public class NotificationController {
     public Result<Void> deleteNotification(
            @PathVariable String id
     ){
-        notificationService.deleteNotification(Long.parseLong(id));
+        notificationService.deleteNotification(Long.parseLong(id), UserContextHolder.getCurrentUserId());
         return Result.Success("删除通知成功");
     }
     @GetMapping("/info")
@@ -63,13 +63,14 @@ public class NotificationController {
     public Result<NotificationVo> getNotificationInfo(
             @RequestParam String nid
     ){
-        return Result.Success(notificationService.getNotificationInfo(Long.parseLong(nid)));
+        return Result.Success(notificationService.getNotificationInfo(
+                Long.parseLong(nid), UserContextHolder.getCurrentUserId()));
     }
 
     @PutMapping("/read/{id}")
     @RequirePermission(PermissionCode.NOTIFICATION_VIEW)
     public Result<Void> markAsRead(@PathVariable String id){
-        notificationService.markAsRead(Long.parseLong(id));
+        notificationService.markAsRead(Long.parseLong(id), UserContextHolder.getCurrentUserId());
         return Result.Success("标记已读成功");
     }
 

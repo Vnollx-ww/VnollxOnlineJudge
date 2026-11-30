@@ -17,7 +17,7 @@ public class UserTag {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    private Long uid;
+    private Long userId;
 
     private String tag;
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { getUserInfo } from '@/utils/auth';
+import { wsTicketApi } from '@/lib';
 
 export interface NotificationMessage {
   id: number;
@@ -25,6 +26,7 @@ export const useNotificationWebSocket = (onMessage: MessageHandler) => {
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isMountedRef = useRef(true);
+  const isConnectingRef = useRef(false);
 
   // 保持最新回调引用
   useEffect(() => {
@@ -65,17 +67,40 @@ export const useNotificationWebSocket = (onMessage: MessageHandler) => {
   }, []);
 
   // 连接函数
-  const connect = useCallback(() => {
+  const connect = useCallback(async () => {
     if (!isMountedRef.current || !id) return;
 
     // 避免重复连接
-    if (wsRef.current?.readyState === WebSocket.CONNECTING || 
-        wsRef.current?.readyState === WebSocket.OPEN) {
+    if (wsRef.current?.readyState === WebSocket.CONNECTING ||
+        wsRef.current?.readyState === WebSocket.OPEN ||
+        isConnectingRef.current) {
       return;
     }
 
+    isConnectingRef.current = true;
+    let ticket: string;
+    try {
+      const res = await wsTicketApi.create();
+      if (res.code !== 200 || !res.data) throw new Error(res.msg || '签发 WebSocket 凭证失败');
+      ticket = res.data;
+    } catch {
+      isConnectingRef.current = false;
+      if (isMountedRef.current) {
+        reconnectAttemptRef.current++;
+        const delay = getReconnectDelay();
+        reconnectTimerRef.current = setTimeout(() => void connect(), delay);
+      }
+      return;
+    }
+
+    if (!isMountedRef.current) {
+      isConnectingRef.current = false;
+      return;
+    }
+    isConnectingRef.current = false;
+
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/notification?uid=${id}`;
+    const wsUrl = `${protocol}//${window.location.host}/ws/notification?ticket=${encodeURIComponent(ticket)}`;
 
     console.log('[NotificationWS] 连接中...', wsUrl);
     const ws = new WebSocket(wsUrl);
@@ -113,7 +138,7 @@ export const useNotificationWebSocket = (onMessage: MessageHandler) => {
         reconnectAttemptRef.current++;
         const delay = getReconnectDelay();
         console.log(`[NotificationWS] ${delay/1000}s后重连...`);
-        reconnectTimerRef.current = setTimeout(connect, delay);
+        reconnectTimerRef.current = setTimeout(() => void connect(), delay);
       }
     };
 
@@ -126,7 +151,7 @@ export const useNotificationWebSocket = (onMessage: MessageHandler) => {
     if (!id) return;
 
     isMountedRef.current = true;
-    connect();
+    void connect();
 
     return () => {
       isMountedRef.current = false;

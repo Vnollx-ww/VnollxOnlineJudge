@@ -113,6 +113,12 @@ export const useAdminProblems = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, pageSize, keyword, filterTag]);
 
+  useEffect(() => {
+    if (!loading && problems.length === 0 && currentPage > 1 && total > 0) {
+      setCurrentPage((page) => Math.max(1, page - 1));
+    }
+  }, [loading, problems.length, currentPage, total]);
+
   const showModal = async (problem: Problem | null = null) => {
     setEditingProblem(problem);
     setModalVisible(true);
@@ -157,8 +163,7 @@ export const useAdminProblems = () => {
       const data = (await adminProblemApi.delete(id)) as ApiResponse;
       if (data.code === 200) {
         toast.success('删除题目成功');
-        setProblems((current) => current.filter((problem) => problem.id !== id));
-        setTotal((current) => Math.max(0, current - 1));
+        await loadProblems();
       } else {
         toast.error((data as any).msg || '删除失败');
       }
@@ -210,14 +215,7 @@ export const useAdminProblems = () => {
       if (data.code === 200) {
         toast.success(editingProblem ? '更新题目成功' : '创建题目成功');
         setModalVisible(false);
-        if (data.data) {
-          if (editingProblem) {
-            setProblems((current) => current.map((problem) => (problem.id === data.data!.id ? data.data! : problem)));
-          } else {
-            setProblems((current) => [data.data!, ...current].slice(0, pageSize));
-            setTotal((current) => current + 1);
-          }
-        }
+        await loadProblems();
       } else {
         toast.error((data as any).msg || '操作失败');
       }

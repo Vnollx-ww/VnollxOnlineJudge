@@ -32,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -81,12 +82,22 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
     }
 
     @Override
-    public Problem getProblemTitleRow(Long pid) {
-        if (pid == null) {
+    public Problem getProblemTitleRow(Long problemId) {
+        if (problemId == null) {
             return null;
         }
         QueryWrapper<Problem> w = new QueryWrapper<>();
-        w.eq("id", pid).select("id", "title");
+        w.eq("id", problemId).select("id", "title");
+        return getOne(w);
+    }
+
+    @Override
+    public Problem getProblemLimits(Long problemId) {
+        if (problemId == null) {
+            return null;
+        }
+        QueryWrapper<Problem> w = new QueryWrapper<>();
+        w.eq("id", problemId).select("id", "title", "time_limit", "memory_limit");
         return getOne(w);
     }
 
@@ -186,7 +197,7 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
         }catch (IOException e){
             throw new BusinessException("文件删除失败，服务器异常");
         }
-        submissionService.deleteSubmissionsByPid(id);
+        submissionService.deleteSubmissionsByProblemId(id);
         removeById(id);
     }
 
@@ -250,22 +261,14 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
     }
 
     @Override
-    public ProblemVo getProblemInfo(Long pid, Long cid,String name) {
+    public ProblemVo getProblemInfo(Long problemId, Long competitionId,String name) {
         Problem problem = null;
-        if (cid == 0) {
-            if (pid!=null&&pid!=0) problem = getById(pid);
-            else{
-                QueryWrapper<Problem> problemQueryWrapper=new QueryWrapper<>();
-                problemQueryWrapper.like("title",name);
-                problem=this.getOne(problemQueryWrapper);
-            }
-        } else {
-            if (pid!=null&&pid!=0) problem = getById(pid);
-            else{
-                QueryWrapper<Problem> problemQueryWrapper=new QueryWrapper<>();
-                problemQueryWrapper.like("title",name);
-                problem=this.getOne(problemQueryWrapper);
-            }
+        if (problemId != null && problemId != 0) {
+            problem = getById(problemId);
+        } else if (StringUtils.isNotBlank(name)) {
+            QueryWrapper<Problem> problemQueryWrapper = new QueryWrapper<>();
+            problemQueryWrapper.like("title", name);
+            problem = this.getOne(problemQueryWrapper);
         }
 
         if (problem == null) {
@@ -284,51 +287,51 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
     }
 
     @Override
-    public List<String> getTagNames(Long pid){
-        return problemTagService.getTagNames(pid);
+    public List<String> getTagNames(Long problemId){
+        return problemTagService.getTagNames(problemId);
     }
 
 
     @Override
-    public List<ProblemVo> getProblemList(String keyword, Long pid, int offset, int size, boolean ok) {
-        return getProblemList(keyword, pid, offset, size, ok, (String) null);
+    public List<ProblemVo> getProblemList(String keyword, Long problemId, int offset, int size, boolean ok) {
+        return getProblemList(keyword, problemId, offset, size, ok, (String) null);
     }
 
     @Override
-    public List<ProblemVo> getProblemList(String keyword, Long pid, int offset, int size, boolean ok, String tag) {
+    public List<ProblemVo> getProblemList(String keyword, Long problemId, int offset, int size, boolean ok, String tag) {
         List<String> tags = StringUtils.isNotBlank(tag) ? List.of(tag) : null;
-        return getProblemList(keyword, pid, offset, size, ok, tags);
+        return getProblemList(keyword, problemId, offset, size, ok, tags);
     }
 
     @Override
-    public List<ProblemVo> getProblemList(String keyword, Long pid, int offset, int size, boolean ok, List<String> tags) {
+    public List<ProblemVo> getProblemList(String keyword, Long problemId, int offset, int size, boolean ok, List<String> tags) {
         QueryWrapper<Problem> wrapper = new QueryWrapper<>();
         if (!ok){
             wrapper.eq("open",1);
             wrapper.select("id, title, difficulty, submit_count, pass_count");
         }
-        List<Long> tagPids = getProblemIdsByAllTags(tags);
+        List<Long> tagProblemIds = getProblemIdsByAllTags(tags);
         if (tags != null && !tags.isEmpty()) {
-            if (tagPids == null || tagPids.isEmpty()) {
+            if (tagProblemIds == null || tagProblemIds.isEmpty()) {
                 return List.of();
             }
-            wrapper.in("id", tagPids);
+            wrapper.in("id", tagProblemIds);
         }
         if (StringUtils.isNotBlank(keyword)){
-            if (pid>0){
-                wrapper.and(wq -> wq.like("title", keyword).or().eq("id", pid));
+            if (problemId>0){
+                wrapper.and(wq -> wq.like("title", keyword).or().eq("id", problemId));
             }
             else{
                 wrapper.like("title", keyword);
             }
-            List<Long> pids=problemTagService.getProblemByTag(keyword);
-            if (pids != null && !pids.isEmpty()) {
-                wrapper.or().in("id", pids);
+            List<Long> problemIds=problemTagService.getProblemByTag(keyword);
+            if (problemIds != null && !problemIds.isEmpty()) {
+                wrapper.or().in("id", problemIds);
             }
         }
         wrapper.last("LIMIT " + offset + "," + size);
         List<Problem> problems=list(wrapper);
-        return (!ok ? list(wrapper) : problems).stream()
+        return problems.stream()
                 .map(item -> {
                     ProblemVo response = new ProblemVo(item);
                     if (ok) {
@@ -340,30 +343,30 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
     }
 
     @Override
-    public Long getCount(String keyword, Long pid,boolean ok) {
-        return getCount(keyword, pid, ok, (String) null);
+    public Long getCount(String keyword, Long problemId,boolean ok) {
+        return getCount(keyword, problemId, ok, (String) null);
     }
 
     @Override
-    public Long getCount(String keyword, Long pid, boolean ok, String tag) {
+    public Long getCount(String keyword, Long problemId, boolean ok, String tag) {
         List<String> tags = StringUtils.isNotBlank(tag) ? List.of(tag) : null;
-        return getCount(keyword, pid, ok, tags);
+        return getCount(keyword, problemId, ok, tags);
     }
 
     @Override
-    public Long getCount(String keyword, Long pid, boolean ok, List<String> tags) {
+    public Long getCount(String keyword, Long problemId, boolean ok, List<String> tags) {
         QueryWrapper<Problem> wrapper = new QueryWrapper<>();
         if (!ok) wrapper.eq("open",1);
-        List<Long> tagPids = getProblemIdsByAllTags(tags);
+        List<Long> tagProblemIds = getProblemIdsByAllTags(tags);
         if (tags != null && !tags.isEmpty()) {
-            if (tagPids == null || tagPids.isEmpty()) {
+            if (tagProblemIds == null || tagProblemIds.isEmpty()) {
                 return 0L;
             }
-            wrapper.in("id", tagPids);
+            wrapper.in("id", tagProblemIds);
         }
         if (StringUtils.isNotBlank(keyword)){
-            if (pid>0){
-                wrapper.and(wq -> wq.like("title", keyword).or().eq("id", pid));
+            if (problemId>0){
+                wrapper.and(wq -> wq.like("title", keyword).or().eq("id", problemId));
             }
             else{
                 wrapper.like("title", keyword);
@@ -385,14 +388,14 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
         }
         Set<Long> intersection = null;
         for (String tag : normalizedTags) {
-            List<Long> pids = problemTagService.getProblemByTag(tag);
-            if (pids == null || pids.isEmpty()) {
+            List<Long> problemIds = problemTagService.getProblemByTag(tag);
+            if (problemIds == null || problemIds.isEmpty()) {
                 return List.of();
             }
             if (intersection == null) {
-                intersection = new HashSet<>(pids);
+                intersection = new HashSet<>(problemIds);
             } else {
-                intersection.retainAll(pids);
+                intersection.retainAll(problemIds);
             }
             if (intersection.isEmpty()) {
                 return List.of();
@@ -402,24 +405,24 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
     }
 
     @Override
-    public boolean isSolved(Long pid, Long uid, Long cid) {
-        UserSolvedProblem userSolvedProblems=userSolvedProblemService.judgeUserIsPass(pid,uid,cid);
+    public boolean isSolved(Long problemId, Long userId, Long competitionId) {
+        UserSolvedProblem userSolvedProblems=userSolvedProblemService.judgeUserIsPass(problemId,userId,competitionId);
         return userSolvedProblems != null;
     }
 
     @Override
-    public void updatePassCount(Long pid, int ok) {
+    public void updatePassCount(Long problemId, int ok) {
         // 使用MyBatis-Plus的update wrapper进行原子更新
         UpdateWrapper<Problem> updateWrapper = new UpdateWrapper<>();
-        updateWrapper.eq("id", pid)
+        updateWrapper.eq("id", problemId)
                 .setSql("pass_count = pass_count + " + ok)
                 .setSql("submit_count = submit_count + 1");
         update(updateWrapper);
     }
 
     @Override
-    public void addUserSolveRecord(Long pid, Long uid, Long cid,String problemName) {
-        userSolvedProblemService.createUserSolveProblem(uid,pid,cid,problemName);
+    public void addUserSolveRecord(Long problemId, Long userId, Long competitionId,String problemName) {
+        userSolvedProblemService.createUserSolveProblem(userId,problemId,competitionId,problemName);
     }
 
     @Override
@@ -440,5 +443,20 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
         return this.list(queryWrapper).stream()
                 .map(problem -> new ProblemBasicVo(problem.getId(), problem.getTitle(), problem.getDifficulty()))
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public Map<Long, ProblemBasicVo> getProblemBasicMap(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        LambdaQueryWrapper<Problem> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.select(Problem::getId, Problem::getTitle, Problem::getDifficulty)
+                .in(Problem::getId, ids);
+        return this.list(queryWrapper).stream()
+                .collect(Collectors.toMap(
+                        Problem::getId,
+                        problem -> new ProblemBasicVo(problem.getId(), problem.getTitle(), problem.getDifficulty()),
+                        (a, b) -> a));
     }
 }

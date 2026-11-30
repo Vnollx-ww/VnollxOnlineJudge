@@ -37,8 +37,8 @@ const AdminStatistics: React.FC = () => {
     loadingLearning,
     learningDays,
     setLearningDays,
-    learningUid,
-    setLearningUid,
+    learningUserId,
+    setLearningUserId,
     userOptions,
     loadingUserOptions,
     activeTab,
@@ -388,8 +388,8 @@ const AdminStatistics: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-4 mb-4">
                   <span style={{ color: 'var(--gemini-text-secondary)' }}>选择用户</span>
                   <Select
-                    value={learningUid}
-                    onChange={(v) => setLearningUid(v ?? 0)}
+                    value={learningUserId}
+                    onChange={(v) => setLearningUserId(v ?? 0)}
                     loading={loadingUserOptions}
                     style={{ width: 220 }}
                     options={[

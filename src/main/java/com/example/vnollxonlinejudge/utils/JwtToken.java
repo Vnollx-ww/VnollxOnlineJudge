@@ -11,7 +11,7 @@ public class JwtToken {
     private static final String SECRET_KEY_STRING = "vnollxvnollxvnollxvnollxvnollx12"; // 加长密钥
     private static final SecretKey SECRET_KEY = Keys.hmacShaKeyFor(SECRET_KEY_STRING.getBytes());
     private static final Long EXPIRE_TIME = 86400000L; // Token 过期时间（1天，单位：毫秒）
-    private static final String USER_ID_CLAIM = "uid";
+    private static final String USER_ID_CLAIM = "userId";
     private static final String USER_IDENTITY_CLAIM = "identity";
     // 生成 Token
     public static String generateToken(String userId,String identity) {

@@ -84,6 +84,24 @@ public class RabbitMQConfig {
     @Bean
     public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
             ConnectionFactory connectionFactory) {
+        return buildListenerContainerFactory(connectionFactory);
+    }
+
+    /**
+     * 评测队列专用：Consumer 内部已兜底所有异常，这里再关闭默认 requeue，
+     * 避免任何漏网异常导致消息无限重投、阻塞整条评测队列。
+     * 通知队列仍使用默认工厂，保持原有重试行为。
+     */
+    @Bean("judgeListenerContainerFactory")
+    public SimpleRabbitListenerContainerFactory judgeListenerContainerFactory(
+            ConnectionFactory connectionFactory) {
+        SimpleRabbitListenerContainerFactory factory = buildListenerContainerFactory(connectionFactory);
+        factory.setDefaultRequeueRejected(false);
+        return factory;
+    }
+
+    private SimpleRabbitListenerContainerFactory buildListenerContainerFactory(
+            ConnectionFactory connectionFactory) {
         SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         factory.setConnectionFactory(connectionFactory);
         factory.setMessageConverter(jsonMessageConverter());

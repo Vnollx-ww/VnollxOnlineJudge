@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, useMemo, memo, useCallback } from 'react';
+import dayjs from 'dayjs';
 import { createPortal } from 'react-dom';
 import { Spin, Empty, Modal, Space, BalloonIcon } from '@/components';
 import { ArrowLeft, Lock } from 'lucide-react';
@@ -166,7 +167,7 @@ const formatHMS = (seconds: number) => {
 const CountdownDisplay = memo(({ endTime }: { endTime?: string }) => {
   const [value, setValue] = useState(() => {
     if (!endTime) return '00:00:00';
-    const end = new Date(endTime).getTime();
+    const end = dayjs(endTime).valueOf();
     if (Number.isNaN(end)) return '00:00:00';
     const diff = Math.floor((end - Date.now()) / 1000);
     return formatHMS(diff);
@@ -178,7 +179,7 @@ const CountdownDisplay = memo(({ endTime }: { endTime?: string }) => {
         setValue('00:00:00');
         return;
       }
-      const end = new Date(endTime).getTime();
+      const end = dayjs(endTime).valueOf();
       if (Number.isNaN(end)) {
         setValue('00:00:00');
         return;

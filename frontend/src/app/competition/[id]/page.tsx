@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Table, Tag, Spin, Empty, Modal, Button, Space, BalloonIcon } from '@/components';
-import { Trophy, Clock, Lock, List as ListIcon, History, Maximize2 } from 'lucide-react';
+import { Trophy, Clock, Lock, List as ListIcon, History } from 'lucide-react';
 import Input from '@/components/ui/input';
 import {
   useCompetitionDetail,
@@ -28,11 +28,8 @@ const CompetitionDetail: React.FC = () => {
     finishCompetitionLoading,
     finishCompetitionModalOpen,
     setFinishCompetitionModalOpen,
-    fullscreenPromptOpen,
     handleVerifyPassword,
     handleFinishCompetition,
-    enterFullscreen,
-    handleSkipFullscreen,
     handleOpenProblem,
   } = useCompetitionDetail();
   const formatTime = formatCompetitionDetailTime;
@@ -264,26 +261,6 @@ const CompetitionDetail: React.FC = () => {
           </div>
         )}
       </div>
-
-      {/* 密码验证Modal */}
-      <Modal
-        title="进入全屏模式"
-        open={fullscreenPromptOpen}
-        onOk={enterFullscreen}
-        onCancel={handleSkipFullscreen}
-        okText="进入全屏"
-        cancelText="暂不进入"
-        closable={false}
-        maskClosable={false}
-      >
-        <div className="flex flex-col gap-3">
-          <div>
-            <Maximize2 className="inline w-4 h-4 mr-2" />
-            严格模式下比赛进行期间需要保持全屏模式。
-          </div>
-          <span style={{ color: 'var(--gemini-error)' }}>如果暂不进入或退出全屏，该行为会被记录到防作弊日志中。</span>
-        </div>
-      </Modal>
 
       <Modal
         title="确认结束本场比赛？"

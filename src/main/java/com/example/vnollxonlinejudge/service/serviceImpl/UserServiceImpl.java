@@ -171,13 +171,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     //@DS("slave")
     @Override
-    public List<UserSolvedProblem> getSolveProblem(Long uid) {
-        return userSolvedProblemService.getSolveProblem(uid);
+    public List<UserSolvedProblem> getSolveProblem(Long userId) {
+        return userSolvedProblemService.getSolveProblem(userId);
     }
 
     //@DS("slave")
     @Override
-    public List<UserVo> getAllUserByAdmin(int pageNum, int pageSize, String keyword, Long uid) {
+    public List<UserVo> getAllUserByAdmin(int pageNum, int pageSize, String keyword, Long userId) {
         // 一次性获取用户信息，避免多次查询
         String identity= UserContextHolder.getCurrentUserIdentity();
 
@@ -207,8 +207,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     //@DS("master")
     @Override
-    public void updatePassword(String old_password, String password, Long uid) {
-        User user = getById(uid);
+    public void updatePassword(String old_password, String password, Long userId) {
+        User user = getById(userId);
         validateUserExists(user);
 
         if(!Objects.equals(user.getPassword(), hashPasswordWithSalt(old_password, user.getSalt()))) {
@@ -221,43 +221,67 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     //@DS("master")
     @Override
     public UserVo updateUserInfo(
-            MultipartFile avatar, String email, String name, String signature, Long uid,
+            MultipartFile avatar, String email, String name, String signature, Long userId,
             String option, String verifyCode
     ) {
-        String key= RedisKeyType.UPDATE.generateKey(email);
-        if(option.equals("email")) {
-            if (!redisService.checkKeyValue(key,verifyCode)){
+        User current = getById(userId);
+        if (current == null) {
+            throw new BusinessException(ERROR_USER_NOT_EXIST);
+        }
+        String action = option == null || option.isBlank() ? "name" : option;
+        if (!"name".equals(action) && !"email".equals(action) && !"avatar".equals(action)) {
+            throw new BusinessException("不支持的个人信息修改类型");
+        }
+
+        String targetEmail = current.getEmail();
+        if ("email".equals(action)) {
+            if (email == null || email.isBlank()) {
+                throw new BusinessException("邮箱不能为空");
+            }
+            targetEmail = email.trim();
+            if (Objects.equals(targetEmail, current.getEmail())) {
+                throw new BusinessException("新邮箱不能与当前邮箱相同");
+            }
+            String key = RedisKeyType.UPDATE.generateKey(targetEmail);
+            if (!redisService.checkKeyValue(key, verifyCode)) {
                 throw new BusinessException(ERROR_VERIFY_CODE);
             }
+            if (lambdaQuery().eq(User::getEmail, targetEmail).ne(User::getId, userId).exists()) {
+                throw new BusinessException(ERROR_EMAIL_EXISTS);
+            }
+            redisService.deleteKey(key);
         }
-        if (lambdaQuery().eq(User::getName, name).ne(User::getId, uid).exists()) {
+
+        String targetName = name == null || name.isBlank() ? current.getName() : name.trim();
+        if (!Objects.equals(targetName, current.getName())
+                && lambdaQuery().eq(User::getName, targetName).ne(User::getId, userId).exists()) {
             throw new BusinessException(ERROR_NAME_EXISTS);
         }
-        User user=User.builder()
-                .id(uid)
-                .email(email)
-                .name(name)
-                .signature(signature)
+
+        User user = User.builder()
+                .id(userId)
+                .email(targetEmail)
+                .name(targetName)
+                .signature(signature != null ? signature : current.getSignature())
                 .build();
-        if (avatar!=null){
+        if (avatar != null) {
             try {
-                String fileUrl=ossService.uploadAvatar(avatar,uid);
+                String fileUrl = ossService.uploadAvatar(avatar, userId);
                 user.setAvatar(fileUrl);
-            }catch (IOException e){
+            } catch (IOException e) {
                 throw new BusinessException("上传头像失败，请联系管理员");
             }
         }
         updateById(user);
-        redisService.deleteKey(key);
-        return getUserById(uid);
+        return getUserById(userId);
     }
     //@DS("master")
     @Override
-    public void updateSubmitCount(Long uid, int ok) {
+    public void updateSubmitCount(Long userId, int ok) {
         LambdaUpdateWrapper<User> updateWrapper = new LambdaUpdateWrapper<>();
         updateWrapper.setSql("submit_count = submit_count + 1") // 原子递增
                 .setSql("pass_count = pass_count + " + ok)
-                .eq(User::getId, uid);
+                .eq(User::getId, userId);
         update(null, updateWrapper);
     }
 
@@ -310,9 +334,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Override
     public UserVo updateUserInfoByAdmin(
             String email, String name,
-            String identity, Long uid,String currentIdentity
+            String identity, Long userId,String currentIdentity
     ) {
-        User user=this.getById(uid);
+        User user=this.getById(userId);
         validateUserExists(user);
         if (currentIdentity.equals(IDENTITY_SUPER_ADMIN)){
             if (user.getIdentity().equals(IDENTITY_SUPER_ADMIN))throw new BusinessException("无权限");
@@ -320,22 +344,22 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             if (!user.getIdentity().equals(IDENTITY_USER))throw new BusinessException("无权限");
         }
         validateAdminTargetIdentity(currentIdentity, identity);
-        if (lambdaQuery().eq(User::getEmail, email).ne(User::getId, uid).exists()) {
+        if (lambdaQuery().eq(User::getEmail, email).ne(User::getId, userId).exists()) {
             throw new BusinessException(ERROR_EMAIL_EXISTS);
         }
-        if (lambdaQuery().eq(User::getName, name).ne(User::getId, uid).exists()) {
+        if (lambdaQuery().eq(User::getName, name).ne(User::getId, userId).exists()) {
             throw new BusinessException(ERROR_NAME_EXISTS);
         }
 
-        user.setId(uid);
+        user.setId(userId);
         user.setEmail(email);
         user.setName(name);
         user.setIdentity(identity);
         updateById(user);
         
         // 同步用户角色（根据身份分配对应角色，会自动使token失效）
-        permissionService.syncUserRoleByIdentity(uid, identity, true);
-        return new UserVo(this.getById(uid));
+        permissionService.syncUserRoleByIdentity(userId, identity, true);
+        return new UserVo(this.getById(userId));
     }
 
     @Override
@@ -382,18 +406,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     @Override
-    public List<UserVo> getAllUser() {
-        QueryWrapper<User> wrapper = new QueryWrapper<>();
-        wrapper.select("id", "name", "submit_count", "pass_count","last_login_time", "avatar", "signature");
-        wrapper.orderByDesc("pass_count").orderByAsc("submit_count").orderByAsc("name");
-
-        return this.baseMapper.selectList(wrapper)
-                .stream()
-                .map(UserVo::new)
-                .collect(Collectors.toList());
-    }
-
-    @Override
     public Map<String, Object> getAllUserPage(int pageNum, int pageSize) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.select("id", "name", "submit_count", "pass_count", "last_login_time", "avatar", "signature");
@@ -415,26 +427,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     @Override
-    public List<Integer> getUserIdList(Long uid) {
+    public List<Integer> getUserIdList(Long userId) {
         QueryWrapper<User> queryWrapper=new QueryWrapper<>();
-        queryWrapper.select("id").ne("id",uid);
+        queryWrapper.select("id").ne("id",userId);
         return this.listObjs(queryWrapper);
-    }
-
-    @Override
-    public List<User> getUserByName(String name) {
-        QueryWrapper<User> queryWrapper=new QueryWrapper<>();
-        queryWrapper.like("name",name);
-        return this.list(queryWrapper);
-    }
-
-    @Override
-    public List<User> searchByName(String keyword, int pageNum, int pageSize) {
-        Page<User> page = new Page<>(pageNum, pageSize);
-        QueryWrapper<User> wrapper = new QueryWrapper<>();
-        wrapper.like("name", keyword)
-               .select("id", "name", "avatar", "signature");
-        return this.page(page, wrapper).getRecords();
     }
 
     @Override

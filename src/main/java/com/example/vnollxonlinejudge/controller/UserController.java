@@ -10,6 +10,7 @@ import com.example.vnollxonlinejudge.service.OssService;
 import com.example.vnollxonlinejudge.service.StatisticsService;
 import com.example.vnollxonlinejudge.service.UserService;
 import com.example.vnollxonlinejudge.service.UserTagService;
+import com.example.vnollxonlinejudge.service.WsTicketService;
 import com.example.vnollxonlinejudge.utils.UserContextHolder;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/v1/user")
@@ -29,13 +31,24 @@ public class UserController {
     private final UserTagService userTagService;
     private final StatisticsService statisticsService;
     private final OssService ossService;
+    private final WsTicketService wsTicketService;
 
     @Autowired
-    public UserController(UserService userService, UserTagService userTagService, StatisticsService statisticsService, OssService ossService) {
+    public UserController(UserService userService, UserTagService userTagService,
+                          StatisticsService statisticsService, OssService ossService,
+                          WsTicketService wsTicketService) {
         this.userService = userService;
         this.userTagService = userTagService;
         this.statisticsService = statisticsService;
         this.ossService = ossService;
+        this.wsTicketService = wsTicketService;
+    }
+
+    @PostMapping("/ws-ticket")
+    public Result<String> createWsTicket(@RequestParam(required = false) Long competitionId) {
+        return Result.Success(
+                wsTicketService.issue(UserContextHolder.getCurrentUserId(), competitionId),
+                "签发 WebSocket 凭证成功");
     }
     @PostMapping("/login")
     public Result<String> login(@RequestBody LoginDTO request){
@@ -60,11 +73,16 @@ public class UserController {
     @GetMapping("/{id}")
     public Result<UserVo> getUserById(@PathVariable Long id) {
         UserVo user = userService.getUserById(id);
+        if (user != null && !Objects.equals(UserContextHolder.getCurrentUserId(), id)
+                && !UserContextHolder.isAdmin()) {
+            user.setEmail(null);
+            user.setLastLoginTime(null);
+        }
         return Result.Success(user, "获取用户信息成功");
     }
     @GetMapping("/solved-problems")
-    public Result<List<UserSolvedProblem>> getSolveProblem(@RequestParam String uid){
-        List<UserSolvedProblem> userSolvedProblems=userService.getSolveProblem(Long.parseLong(uid));
+    public Result<List<UserSolvedProblem>> getSolveProblem(@RequestParam String userId){
+        List<UserSolvedProblem> userSolvedProblems=userService.getSolveProblem(Long.parseLong(userId));
         return Result.Success(userSolvedProblems,"获取用户AC列表成功");
     }
 

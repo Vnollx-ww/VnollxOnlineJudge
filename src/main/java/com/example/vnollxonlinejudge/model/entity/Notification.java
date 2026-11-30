@@ -19,7 +19,7 @@ public class Notification {
     private String title;
     private String description;
     private String createTime;
-    private Long uid;
+    private Long userId;
     private Boolean isRead;
     private Long commentId;
 }

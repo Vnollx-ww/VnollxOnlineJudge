@@ -95,10 +95,10 @@ public class MinioServiceImpl implements OssService {
     }
 
     @Override
-    public String uploadAvatar(MultipartFile avatar, Long uid) throws IOException {
+    public String uploadAvatar(MultipartFile avatar, Long userId) throws IOException {
         try {
             String lastFix = FileOperation.getFileExtension(avatar);
-            String fileUrl = FileOperation.encryptFileName(String.valueOf(uid)) + "." + lastFix;
+            String fileUrl = FileOperation.encryptFileName(String.valueOf(userId)) + "." + lastFix;
             primaryClient.putObject(PutObjectArgs.builder()
                     .bucket(AVATAR_BUCKET)
                     .object(fileUrl)

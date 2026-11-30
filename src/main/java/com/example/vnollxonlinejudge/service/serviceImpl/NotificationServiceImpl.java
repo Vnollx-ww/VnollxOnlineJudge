@@ -34,20 +34,20 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
 
     @Override
     @Transactional
-    public List<NotificationVo> sendNotification(Notification notification, Long uid) {
-        if (!uid.equals(0L)) {
-            List<Notification> notificationList = userService.getUserIdList(uid).stream()
+    public List<NotificationVo> sendNotification(Notification notification, Long userId) {
+        if (!userId.equals(0L)) {
+            List<Notification> notificationList = userService.getUserIdList(userId).stream()
                     .map(id -> Notification.builder()
                             .title(notification.getTitle())
                             .description(notification.getDescription())
                             .createTime(notification.getCreateTime())
-                            .uid((long) id)
+                            .userId((long) id)
                             .isRead(false)
                             .build())
                     .collect(Collectors.toList());
             this.saveBatch(notificationList);
             for (Notification n : notificationList) {
-                notificationWebSocketHandler.sendNotificationToUser(n.getUid(), new NotificationVo(n));
+                notificationWebSocketHandler.sendNotificationToUser(n.getUserId(), new NotificationVo(n));
             }
             return notificationList.stream()
                     .map(NotificationVo::new)
@@ -57,17 +57,17 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
                 notification.setIsRead(false);
             }
             this.save(notification);
-            notificationWebSocketHandler.sendNotificationToUser(notification.getUid(), new NotificationVo(notification));
+            notificationWebSocketHandler.sendNotificationToUser(notification.getUserId(), new NotificationVo(notification));
             return List.of(new NotificationVo(notification));
         }
     }
 
     @Override
     @Transactional
-    public List<NotificationVo> sendTargetedNotification(Notification notification, Long senderUid, List<Long> targetUserIds) {
+    public List<NotificationVo> sendTargetedNotification(Notification notification, Long senderUserId, List<Long> targetUserIds) {
         List<Long> recipientIds;
         if (targetUserIds == null || targetUserIds.isEmpty()) {
-            recipientIds = userService.getUserIdList(senderUid).stream()
+            recipientIds = userService.getUserIdList(senderUserId).stream()
                     .map(id -> (long) (int) id)
                     .collect(Collectors.toList());
         } else {
@@ -79,13 +79,13 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
                         .title(notification.getTitle())
                         .description(notification.getDescription())
                         .createTime(notification.getCreateTime())
-                        .uid(id)
+                        .userId(id)
                         .isRead(false)
                         .build())
                 .collect(Collectors.toList());
         this.saveBatch(notificationList);
         for (Notification n : notificationList) {
-            notificationWebSocketHandler.sendNotificationToUser(n.getUid(), new NotificationVo(n));
+            notificationWebSocketHandler.sendNotificationToUser(n.getUserId(), new NotificationVo(n));
         }
         return notificationList.stream()
                 .map(NotificationVo::new)
@@ -106,20 +106,20 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
 
 
     @Override
-    public void deleteNotification(Long id) {
-        QueryWrapper<Notification>wrapper=new QueryWrapper<>();
-        wrapper.eq("id",id);
-        if (this.count(wrapper)==0){
+    public void deleteNotification(Long id, Long userId) {
+        QueryWrapper<Notification> wrapper = new QueryWrapper<>();
+        wrapper.eq("id", id).eq("user_id", userId);
+        if (this.count(wrapper) == 0) {
             throw new BusinessException("通知不存在或已被删除");
         }
-        this.baseMapper.deleteById(id);
+        this.baseMapper.delete(wrapper);
     }
 
     @Override
-    public List<NotificationVo> getNotificationList(Long uid,int pageNum, int pageSize, String keyword, String status) {
+    public List<NotificationVo> getNotificationList(Long userId,int pageNum, int pageSize, String keyword, String status) {
         Page<Notification> page = new Page<>(pageNum, pageSize);
         QueryWrapper<Notification>wrapper=new QueryWrapper<>();
-        wrapper.eq("uid", uid);
+        wrapper.eq("user_id", userId);
         if (StringUtils.isNotBlank(keyword)){
             wrapper.like("title",keyword);
         }
@@ -138,32 +138,53 @@ public class NotificationServiceImpl extends ServiceImpl<NotificationMapper, Not
     }
 
     @Override
-    public Long getNotificationCount(Long uid,String status,String keyword) {
+    public Long getNotificationCount(Long userId,String status,String keyword) {
         QueryWrapper<Notification>wrapper=new QueryWrapper<>();
-        wrapper.eq("uid",uid);
+        wrapper.eq("user_id",userId);
         if (StringUtils.isNotBlank(keyword)){
             wrapper.like("title",keyword);
         }
         if (StringUtils.isNotBlank(status)){
             if (status.equals("false")){
                 wrapper.eq("is_read",false);
+            } else if (status.equals("true")) {
+                wrapper.eq("is_read", true);
             }
         }
         return this.count(wrapper);
     }
 
     @Override
-    public NotificationVo getNotificationInfo(Long nid) {
-        UpdateWrapper<Notification> updateWrapper=new UpdateWrapper<>();
-        updateWrapper.eq("id",nid).set("is_read",true);
-        return new NotificationVo(this.getById(nid));
+    public NotificationVo getNotificationInfo(Long nid, Long userId) {
+        Notification notification = getOwnedNotification(nid, userId);
+        if (!Boolean.TRUE.equals(notification.getIsRead())) {
+            UpdateWrapper<Notification> updateWrapper = new UpdateWrapper<>();
+            updateWrapper.eq("id", nid).eq("user_id", userId).set("is_read", true);
+            this.update(updateWrapper);
+            notification.setIsRead(true);
+        }
+        return new NotificationVo(notification);
     }
 
     @Override
-    public NotificationVo markAsRead(Long id) {
-        UpdateWrapper<Notification> updateWrapper = new UpdateWrapper<>();
-        updateWrapper.eq("id", id).set("is_read", true);
-        this.update(updateWrapper);
-        return new NotificationVo(this.getById(id));
+    public NotificationVo markAsRead(Long id, Long userId) {
+        Notification notification = getOwnedNotification(id, userId);
+        if (!Boolean.TRUE.equals(notification.getIsRead())) {
+            UpdateWrapper<Notification> updateWrapper = new UpdateWrapper<>();
+            updateWrapper.eq("id", id).eq("user_id", userId).set("is_read", true);
+            this.update(updateWrapper);
+            notification.setIsRead(true);
+        }
+        return new NotificationVo(notification);
+    }
+
+    private Notification getOwnedNotification(Long id, Long userId) {
+        QueryWrapper<Notification> wrapper = new QueryWrapper<>();
+        wrapper.eq("id", id).eq("user_id", userId);
+        Notification notification = this.getOne(wrapper);
+        if (notification == null) {
+            throw new BusinessException("通知不存在或已被删除");
+        }
+        return notification;
     }
 }

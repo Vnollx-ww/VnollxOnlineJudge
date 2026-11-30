@@ -10,10 +10,9 @@ export { solutionApi } from './solution';
 export { judgeApi } from './judge';
 export { commentApi } from './comment';
 export { practiceApi } from './practice';
-export { friendApi } from './friend';
 export { statsApi } from './stats';
 export { competitionApi } from './competition';
-export { antiCheatApi } from './antiCheat';
+export { wsTicketApi } from './ws';
 export {
   adminUserApi,
   adminRoleApi,
@@ -24,7 +23,6 @@ export {
   adminCompetitionApi,
   adminDictApi,
   adminNotificationApi,
-  adminAntiCheatApi,
 } from './admin';
 export { default as api } from './http';
 export type { ApiResponse } from './http';

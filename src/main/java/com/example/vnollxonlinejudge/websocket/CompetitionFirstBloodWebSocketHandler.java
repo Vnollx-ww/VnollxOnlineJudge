@@ -12,7 +12,6 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.io.IOException;
-import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,10 +32,10 @@ public class CompetitionFirstBloodWebSocketHandler extends TextWebSocketHandler 
 
     @Override
     public void afterConnectionEstablished(@NotNull WebSocketSession session) throws Exception {
-        Long cid = getCidFromSession(session);
-        if (cid != null) {
-            competitionSessions.computeIfAbsent(cid, k -> new CopyOnWriteArrayList<>()).add(session);
-            logger.info("[CompetitionFirstBloodWS] 连接建立: cid={}, 当前连接数={}", cid, competitionSessions.get(cid).size());
+        Long competitionId = sessionCompetitionId(session);
+        if (competitionId != null) {
+            competitionSessions.computeIfAbsent(competitionId, k -> new CopyOnWriteArrayList<>()).add(session);
+            logger.info("[CompetitionFirstBloodWS] 连接建立: competitionId={}, 当前连接数={}", competitionId, competitionSessions.get(competitionId).size());
         } else {
             session.close(CloseStatus.BAD_DATA);
         }
@@ -44,15 +43,15 @@ public class CompetitionFirstBloodWebSocketHandler extends TextWebSocketHandler 
 
     @Override
     public void afterConnectionClosed(@NotNull WebSocketSession session, @NotNull CloseStatus status) throws Exception {
-        Long cid = getCidFromSession(session);
-        if (cid != null) {
-            List<WebSocketSession> sessions = competitionSessions.get(cid);
+        Long competitionId = sessionCompetitionId(session);
+        if (competitionId != null) {
+            List<WebSocketSession> sessions = competitionSessions.get(competitionId);
             if (sessions != null) {
                 sessions.remove(session);
                 if (sessions.isEmpty()) {
-                    competitionSessions.remove(cid);
+                    competitionSessions.remove(competitionId);
                 }
-                logger.info("[CompetitionFirstBloodWS] 连接关闭: cid={}, 剩余连接数={}", cid, sessions.size());
+                logger.info("[CompetitionFirstBloodWS] 连接关闭: competitionId={}, 剩余连接数={}", competitionId, sessions.size());
             }
         }
     }
@@ -64,17 +63,17 @@ public class CompetitionFirstBloodWebSocketHandler extends TextWebSocketHandler 
         }
     }
 
-    public void sendFirstBlood(Long cid, Long pid, String problemLabel, String problemTitle, String participantName) {
-        List<WebSocketSession> sessions = competitionSessions.get(cid);
+    public void sendFirstBlood(Long competitionId, Long problemId, String problemLabel, String problemTitle, String participantName) {
+        List<WebSocketSession> sessions = competitionSessions.get(competitionId);
         if (sessions == null || sessions.isEmpty()) {
-            logger.debug("[CompetitionFirstBloodWS] 比赛无活跃连接: cid={}", cid);
+            logger.debug("[CompetitionFirstBloodWS] 比赛无活跃连接: competitionId={}", competitionId);
             return;
         }
         try {
             Map<String, Object> data = new HashMap<>();
             data.put("type", "first_blood");
-            data.put("competitionId", cid);
-            data.put("problemId", pid);
+            data.put("competitionId", competitionId);
+            data.put("problemId", problemId);
             data.put("problemLabel", problemLabel);
             data.put("problemTitle", problemTitle);
             data.put("participantName", participantName);
@@ -91,26 +90,14 @@ public class CompetitionFirstBloodWebSocketHandler extends TextWebSocketHandler 
                     }
                 }
             }
-            logger.info("[CompetitionFirstBloodWS] 一血已推送: cid={}, pid={}, 发送到 {} 个连接", cid, pid, sentCount);
+            logger.info("[CompetitionFirstBloodWS] 一血已推送: competitionId={}, problemId={}, 发送到 {} 个连接", competitionId, problemId, sentCount);
         } catch (Exception e) {
             logger.error("[CompetitionFirstBloodWS] 序列化一血消息失败: {}", e.getMessage());
         }
     }
 
-    private Long getCidFromSession(WebSocketSession session) {
-        try {
-            URI uri = session.getUri();
-            if (uri != null && uri.getQuery() != null) {
-                for (String param : uri.getQuery().split("&")) {
-                    String[] pair = param.split("=");
-                    if (pair.length == 2 && "cid".equals(pair[0])) {
-                        return Long.parseLong(pair[1]);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            logger.error("[CompetitionFirstBloodWS] 解析cid失败: {}", e.getMessage());
-        }
-        return null;
+    private Long sessionCompetitionId(WebSocketSession session) {
+        Object competitionId = session.getAttributes().get("competitionId");
+        return competitionId instanceof Long ? (Long) competitionId : null;
     }
 }

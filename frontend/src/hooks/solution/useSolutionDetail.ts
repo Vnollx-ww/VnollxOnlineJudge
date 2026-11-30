@@ -15,7 +15,7 @@ export interface Solution {
   title: string;
   content: string;
   name: string;
-  pid: number;
+  problemId: number;
   problemName?: string;
   createTime: string;
 }
@@ -39,7 +39,6 @@ export const useSolutionDetail = () => {
   const { solveId, problemId } = useParams<{ solveId: string; problemId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const pid = problemId;
   const titleFromState = (location.state as LocationState)?.title;
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -70,14 +69,14 @@ export const useSolutionDetail = () => {
       navigate('/');
       return;
     }
-    if (!pid || !solveId) {
+    if (!problemId || !solveId) {
       setError('缺少题目或题解信息');
       setLoading(false);
       return;
     }
     loadSolution();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pid, solveId]);
+  }, [problemId, solveId]);
 
   const renderedContent = useMemo(() => {
     if (!solution?.content) return '<p>暂无内容</p>';
@@ -118,7 +117,7 @@ export const useSolutionDetail = () => {
 
   return {
     navigate,
-    pid,
+    problemId,
     solveId,
     titleFromState,
     contentRef,

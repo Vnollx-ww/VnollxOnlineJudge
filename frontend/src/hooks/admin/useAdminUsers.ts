@@ -83,6 +83,12 @@ export const useAdminUsers = () => {
   }, [currentPage, pageSize, keyword]);
 
   useEffect(() => {
+    if (!loading && users.length === 0 && currentPage > 1 && total > 0) {
+      setCurrentPage((page) => Math.max(1, page - 1));
+    }
+  }, [loading, users.length, currentPage, total]);
+
+  useEffect(() => {
     loadRoles();
   }, []);
 
@@ -107,8 +113,7 @@ export const useAdminUsers = () => {
       const data = (await adminUserApi.delete(id)) as ApiResponse;
       if (data.code === 200) {
         toast.success('删除用户成功');
-        setUsers((current) => current.filter((user) => user.id !== id));
-        setTotal((current) => Math.max(0, current - 1));
+        await loadUsers();
       } else {
         toast.error((data as any).msg || '删除失败');
       }
@@ -128,8 +133,7 @@ export const useAdminUsers = () => {
         if (data.code === 200) {
           toast.success('更新用户成功');
           setModalVisible(false);
-          const nextUser = data.data || { ...editingUser, ...values };
-          setUsers((current) => current.map((user) => (user.id === editingUser.id ? { ...user, ...nextUser } : user)));
+          await loadUsers();
         } else {
           toast.error((data as any).msg || '更新失败');
         }
@@ -138,10 +142,7 @@ export const useAdminUsers = () => {
         if (data.code === 200) {
           toast.success('添加用户成功');
           setModalVisible(false);
-          if (data.data) {
-            setUsers((current) => [data.data!, ...current].slice(0, pageSize));
-            setTotal((current) => current + 1);
-          }
+          await loadUsers();
         } else {
           toast.error((data as any).msg || '添加失败');
         }

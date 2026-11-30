@@ -15,7 +15,7 @@ public interface SubmissionConvert {
     SubmissionConvert INSTANCE = Mappers.getMapper(SubmissionConvert.class);
 
     @Mapping(source = "id", target = "id")
-    @Mapping(source = "cid", target = "cid")
+    @Mapping(source = "competitionId", target = "competitionId")
     @Mapping(source = "userName", target = "userName")
     @Mapping(source = "problemName", target = "problemName")
     @Mapping(source = "status", target = "status")
@@ -24,8 +24,8 @@ public interface SubmissionConvert {
     @Mapping(source = "language", target = "language")
     @Mapping(source = "time", target = "time")
     @Mapping(source = "memory", target = "memory")
-    @Mapping(source = "uid", target = "uid")
-    @Mapping(source = "pid", target = "pid")
+    @Mapping(source = "userId", target = "userId")
+    @Mapping(source = "problemId", target = "problemId")
     @Mapping(source = "errorInfo", target = "errorInfo")
     @Mapping(source = "passCount", target = "passCount")
     @Mapping(source = "testCount", target = "testCount")
@@ -37,7 +37,7 @@ public interface SubmissionConvert {
     /** 比赛提交不向选手暴露判题细节（与 {@link SubmissionVo#SubmissionVo(Submission)} 一致） */
     @AfterMapping
     default void stripCompetitionJudgeDetail(@MappingTarget SubmissionVo vo, Submission submission) {
-        if (submission.getCid() != null && submission.getCid() != 0) {
+        if (submission.getCompetitionId() != null && submission.getCompetitionId() != 0) {
             vo.setErrorInfo(null);
             vo.setPassCount(null);
             vo.setTestCount(null);

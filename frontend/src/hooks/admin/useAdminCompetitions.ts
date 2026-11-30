@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
 import { adminCompetitionApi } from '@/lib';
+import { formatDateTimeShort } from '@/utils/date';
 import type { ApiResponse } from '@/types';
 
 export interface Competition {
@@ -13,7 +14,6 @@ export interface Competition {
   password?: string;
   needPassword?: boolean;
   number?: number;
-  antiCheatMode?: 'NORMAL' | 'STRICT' | string;
   participantType?: 'INDIVIDUAL' | 'TEAM' | string;
 }
 
@@ -30,7 +30,6 @@ export interface CompetitionFormValues {
   endTime: string;
   password: string;
   needPassword: boolean;
-  antiCheatMode: string;
   participantType: string;
 }
 
@@ -63,7 +62,6 @@ export const defaultCompetitionForm: CompetitionFormValues = {
   endTime: '',
   password: '',
   needPassword: false,
-  antiCheatMode: 'NORMAL',
   participantType: 'INDIVIDUAL',
 };
 
@@ -99,8 +97,6 @@ export const useAdminCompetitions = () => {
   const [addProblemModalVisible, setAddProblemModalVisible] = useState(false);
   const [problemSearchKeyword, setProblemSearchKeyword] = useState('');
 
-  const [antiCheatOpen, setAntiCheatOpen] = useState(false);
-  const [antiCheatTarget, setAntiCheatTarget] = useState<Competition | null>(null);
   const [teamImportVisible, setTeamImportVisible] = useState(false);
   const [teamImportCompetition, setTeamImportCompetition] = useState<Competition | null>(null);
   const [teamForm, setTeamForm] = useState<TeamFormValues>(defaultTeamForm);
@@ -135,6 +131,12 @@ export const useAdminCompetitions = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, pageSize, keyword]);
 
+  useEffect(() => {
+    if (!loading && competitions.length === 0 && currentPage > 1 && total > 0) {
+      setCurrentPage((page) => Math.max(1, page - 1));
+    }
+  }, [loading, competitions.length, currentPage, total]);
+
   const handleAdd = () => {
     setEditingCompetition(null);
     setCompetitionForm(defaultCompetitionForm);
@@ -150,7 +152,6 @@ export const useAdminCompetitions = () => {
       endTime: competition.endTime ? dayjs(competition.endTime).format('YYYY-MM-DDTHH:mm') : '',
       password: competition.password || '',
       needPassword: competition.needPassword || false,
-      antiCheatMode: competition.antiCheatMode || 'NORMAL',
       participantType: competition.participantType || 'INDIVIDUAL',
     });
     setModalVisible(true);
@@ -161,8 +162,7 @@ export const useAdminCompetitions = () => {
       const data = (await adminCompetitionApi.delete(id)) as ApiResponse;
       if (data.code === 200) {
         toast.success('删除比赛成功');
-        setCompetitions((current) => current.filter((competition) => competition.id !== id));
-        setTotal((current) => Math.max(0, current - 1));
+        await loadCompetitions();
       } else {
         toast.error((data as any).msg || '删除失败');
       }
@@ -171,9 +171,9 @@ export const useAdminCompetitions = () => {
     }
   };
 
-  const loadCompetitionProblems = async (cid: number) => {
+  const loadCompetitionProblems = async (competitionId: number) => {
     try {
-      const data = (await adminCompetitionApi.problems<Problem[]>(cid)) as ApiResponse<Problem[]>;
+      const data = (await adminCompetitionApi.problems<Problem[]>(competitionId)) as ApiResponse<Problem[]>;
       if (data.code === 200) setCompetitionProblems(data.data || []);
     } catch {
       toast.error('加载比赛题目失败');
@@ -213,12 +213,12 @@ export const useAdminCompetitions = () => {
     }
   };
 
-  const handleDeleteProblemFromCompetition = async (pid: number) => {
+  const handleDeleteProblemFromCompetition = async (problemId: number) => {
     try {
-      const data = (await adminCompetitionApi.deleteProblem<Problem[]>(currentCompetitionId!, pid)) as ApiResponse<Problem[]>;
+      const data = (await adminCompetitionApi.deleteProblem<Problem[]>(currentCompetitionId!, problemId)) as ApiResponse<Problem[]>;
       if (data.code === 200) {
         toast.success('删除题目成功');
-        setCompetitionProblems(data.data || competitionProblems.filter((problem) => problem.id !== pid));
+        setCompetitionProblems(data.data || competitionProblems.filter((problem) => problem.id !== problemId));
       } else {
         toast.error((data as any).msg || '删除失败');
       }
@@ -262,7 +262,6 @@ export const useAdminCompetitions = () => {
         endTime: formatDateTimeForSubmit(values.endTime),
         password: values.needPassword ? values.password || '' : '',
         needPassword: values.needPassword || false,
-        antiCheatMode: values.antiCheatMode || 'NORMAL',
         participantType: values.participantType || 'INDIVIDUAL',
         ...(editingCompetition ? { id: editingCompetition.id } : {}),
       };
@@ -272,14 +271,7 @@ export const useAdminCompetitions = () => {
       if (data.code === 200) {
         toast.success(editingCompetition ? '更新比赛成功' : '创建比赛成功');
         setModalVisible(false);
-        if (data.data) {
-          if (editingCompetition) {
-            setCompetitions((current) => current.map((competition) => (competition.id === data.data!.id ? data.data! : competition)));
-          } else {
-            setCompetitions((current) => [data.data!, ...current].slice(0, pageSize));
-            setTotal((current) => current + 1);
-          }
-        }
+        await loadCompetitions();
       } else {
         toast.error((data as any).msg || '操作失败');
       }
@@ -288,10 +280,7 @@ export const useAdminCompetitions = () => {
     }
   };
 
-  const formatTime = (timeStr: string) => {
-    if (!timeStr) return '-';
-    return new Date(timeStr).toLocaleString('zh-CN');
-  };
+  const formatTime = (timeStr: string) => formatDateTimeShort(timeStr);
 
   const handleOpenTeamImport = (competition: Competition) => {
     setTeamImportCompetition(competition);
@@ -301,10 +290,10 @@ export const useAdminCompetitions = () => {
     loadCompetitionTeams(competition.id);
   };
 
-  const loadCompetitionTeams = async (cid: number) => {
+  const loadCompetitionTeams = async (competitionId: number) => {
     setTeamListLoading(true);
     try {
-      const data = (await adminCompetitionApi.teams<CompetitionTeam[]>(cid)) as ApiResponse<CompetitionTeam[]>;
+      const data = (await adminCompetitionApi.teams<CompetitionTeam[]>(competitionId)) as ApiResponse<CompetitionTeam[]>;
       if (data.code === 200) setCompetitionTeams(data.data || []);
       else toast.error((data as any).msg || '加载队伍列表失败');
     } catch {
@@ -430,10 +419,6 @@ export const useAdminCompetitions = () => {
     setAddProblemModalVisible,
     problemSearchKeyword,
     setProblemSearchKeyword,
-    antiCheatOpen,
-    setAntiCheatOpen,
-    antiCheatTarget,
-    setAntiCheatTarget,
     teamImportVisible,
     setTeamImportVisible,
     teamImportCompetition,

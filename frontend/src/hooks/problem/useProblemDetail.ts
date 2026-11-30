@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import dayjs from 'dayjs';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
@@ -55,7 +54,7 @@ export interface Comment {
 
 export interface Submission {
   id: number;
-  pid: number;
+  problemId: number;
   problemName?: string;
   userName: string;
   language: string;
@@ -391,9 +390,9 @@ export const useProblemDetail = () => {
     }
   };
 
-  const loadTags = async (pid: number) => {
+  const loadTags = async (problemId: number) => {
     try {
-      const data = (await problemApi.tags<string[]>(pid)) as ApiResponse<string[]>;
+      const data = (await problemApi.tags<string[]>(problemId)) as ApiResponse<string[]>;
       if (data.code === 200) setTags(data.data || []);
     } catch (error) {
       console.warn('加载标签失败:', error);
@@ -424,10 +423,10 @@ export const useProblemDetail = () => {
       .filter((item) => item.id !== commentId)
       .map((item) => ({ ...item, children: removeCommentFromTree(item.children || [], commentId) }));
 
-  const loadComments = async (pid: number) => {
+  const loadComments = async (problemId: number) => {
     setCommentLoading(true);
     try {
-      const data = (await commentApi.list<Comment[]>(pid)) as ApiResponse<Comment[]>;
+      const data = (await commentApi.list<Comment[]>(problemId)) as ApiResponse<Comment[]>;
       if (data.code === 200) setComments(formatComments(data.data || []));
     } catch {
       toast.error('加载评论失败');
@@ -447,15 +446,15 @@ export const useProblemDetail = () => {
       const params = {
         pageNum: String(page),
         pageSize: String(mySubmissionsPageSize),
-        cid: '0',
-        uid: String(userInfo.id),
+        competitionId: '0',
+        userId: String(userInfo.id),
         keyword: String(problem.id),
       };
       const data = (await submissionApi.list<Submission[]>(params)) as ApiResponse<Submission[]>;
       if (data.code === 200) setMySubmissions(data.data || []);
       const countData = (await submissionApi.count({
-        cid: params.cid,
-        uid: params.uid,
+        competitionId: params.competitionId,
+        userId: params.userId,
         keyword: params.keyword,
       })) as ApiResponse<number>;
       if (countData.code === 200) setMySubmissionsTotal(countData.data || 0);
@@ -478,13 +477,13 @@ export const useProblemDetail = () => {
       navigate('/');
       return;
     }
-    // 题目主体、标签、评论三路接口并行触发：tags/comments 仅需 pid（即 URL id），
+    // 题目主体、标签、评论三路接口并行触发：tags/comments 仅需 problemId（即 URL id），
     // 不必等 loadProblem 回来再串行发请求
     loadProblem();
-    const pid = Number(id);
-    if (!Number.isNaN(pid) && pid > 0) {
-      loadTags(pid);
-      loadComments(pid);
+    const problemId = Number(id);
+    if (!Number.isNaN(problemId) && problemId > 0) {
+      loadTags(problemId);
+      loadComments(problemId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, navigate]);
@@ -618,11 +617,9 @@ export const useProblemDetail = () => {
       const payload = {
         code,
         option: language,
-        pid: String(problem!.id),
+        problemId: String(problem!.id),
         inputExample: currentTestInput,
         outputExample: matchedExample?.output ?? currentExample.output,
-        time: String(problem!.timeLimit || 1000),
-        memory: String(problem!.memoryLimit || 256),
         customTest: isCustomTest,
       };
       const data = (await judgeApi.test<{
@@ -715,12 +712,8 @@ export const useProblemDetail = () => {
       const payload = {
         code,
         option: language,
-        pid: String(problem.id),
-        title: problem.title,
-        uname: userInfo.name,
-        cid: '0',
-        time: String(problem.timeLimit || 1000),
-        memory: String(problem.memoryLimit || 256),
+        problemId: String(problem.id),
+        competitionId: '0',
       };
       const data = (await judgeApi.submit<{
         snowflakeId?: string;
@@ -783,10 +776,7 @@ export const useProblemDetail = () => {
       const payload = {
         problemId: Number(problem.id),
         parentId: replyTarget?.id || null,
-        receiveUserId: replyTarget?.userId || null,
-        username: userInfo.name,
         content: commentContent.trim(),
-        createTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
       };
       const data = (await commentApi.publish<Comment>(payload)) as ApiResponse<Comment>;
       if (data.code === 200) {

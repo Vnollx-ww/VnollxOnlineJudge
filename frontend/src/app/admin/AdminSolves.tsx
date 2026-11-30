@@ -9,6 +9,7 @@ import { useAdminSolves, type Solve } from '@/hooks/admin/useAdminSolves';
 const AdminSolves: React.FC = () => {
   const {
     solves,
+    total,
     loading,
     currentPage,
     setCurrentPage,
@@ -77,6 +78,7 @@ const AdminSolves: React.FC = () => {
         pagination={{
           current: currentPage + 1,
           pageSize,
+          total,
           showSizeChanger: true,
           showTotal: (t) => `共 ${t} 条记录`,
           onChange: (page, size) => {
@@ -86,7 +88,7 @@ const AdminSolves: React.FC = () => {
         }}
       >
         <DataColumn<Solve> header="ID" width={80} cell={(solve) => solve.id} />
-        <DataColumn<Solve> header="题目ID" width={100} cell={(solve) => solve.pid} />
+        <DataColumn<Solve> header="题目ID" width={100} cell={(solve) => solve.problemId} />
         <DataColumn<Solve> header="作者" cell={(solve) => solve.name} />
         <DataColumn<Solve> header="标题" cell={(solve) => solve.title} />
         <DataColumn<Solve> header="状态" width={120} cell={(solve) => getStatusTag(solve.status)} />

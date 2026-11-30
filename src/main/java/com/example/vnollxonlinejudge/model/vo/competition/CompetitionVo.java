@@ -12,8 +12,6 @@ public class CompetitionVo {
     private String beginTime;
     private String endTime;
     private Boolean needPassword;
-    private String password;
-    private String antiCheatMode;
     private String participantType;
     public CompetitionVo(){}
     public CompetitionVo(Competition competition){
@@ -24,8 +22,6 @@ public class CompetitionVo {
         this.description=competition.getDescription();
         this.number=competition.getNumber();
         this.needPassword=competition.getNeedPassword();
-        this.password=competition.getPassword();
-        this.antiCheatMode=competition.getAntiCheatMode();
         this.participantType=competition.getParticipantType();
     }
 }

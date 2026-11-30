@@ -7,7 +7,7 @@ public class CreateSolveDTO {
 
     private String content;
     private String name;
-    private String pid;
+    private String problemId;
     private String title;
     private String problemName;
 }

@@ -7,13 +7,6 @@ import lombok.Data;
 public class SubmitCodeDTO {
     private String code;
     private String option;
-    private String pid;
-    private String title;
-    private String userName;
-    private String userPenaltyKey;
-    private String uname;
-    private String cid;
-    private String create_time;
-    private String time;
-    private String memory;
+    private String problemId;
+    private String competitionId;
 }

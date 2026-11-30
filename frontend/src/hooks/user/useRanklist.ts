@@ -26,8 +26,6 @@ interface UserPageData {
   pageSize: number;
 }
 
-type UserListData = UserPageData | RankUser[];
-
 export const useRanklist = () => {
   const navigate = useNavigate();
   const [users, setUsers] = useState<DisplayRankUser[]>([]);
@@ -52,9 +50,9 @@ export const useRanklist = () => {
   const loadRanking = async (page = currentPage, size = pageSize) => {
     setLoading(true);
     try {
-      const data = (await userApi.list<UserListData>({ pageNum: page, pageSize: size })) as ApiResponse<UserListData>;
+      const data = (await userApi.list<UserPageData>({ pageNum: page, pageSize: size })) as ApiResponse<UserPageData>;
       if (data.code === 200) {
-        const records = Array.isArray(data.data) ? data.data : data.data.records || [];
+        const records = data.data.records || [];
         const ranked = records.map((user, index) => ({
           ...user,
           rank: (page - 1) * size + index + 1,
@@ -64,7 +62,7 @@ export const useRanklist = () => {
               : '0.00%',
         }));
         setUsers(ranked);
-        setTotal(Array.isArray(data.data) ? data.data.length : data.data.total || 0);
+        setTotal(data.data.total || 0);
       }
     } catch (error) {
       toast.error('加载排行榜失败');

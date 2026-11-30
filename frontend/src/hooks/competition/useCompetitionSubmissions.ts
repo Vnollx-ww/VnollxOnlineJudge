@@ -15,7 +15,7 @@ export interface Competition {
 
 export interface Submission {
   id: number;
-  pid: number;
+  problemId: number;
   problemName?: string;
   userName: string;
   language: string;
@@ -70,34 +70,42 @@ export const useCompetitionSubmissions = () => {
 
   const loadCompetition = async () => {
     try {
-      const data = await competitionApi.list<Competition[]>();
-      if (data.code === 200) {
-        const comp = data.data.find((c: Competition) => c.id.toString() === id);
-        if (comp) setCompetition(comp);
-        else {
-          toast.error('比赛不存在');
-          navigate('/competitions');
-        }
-      }
-    } catch (error: any) {
-      if (error.response?.status === 401) {
-        toast.error('请先登录！');
-        navigate('/login');
+      const data = await competitionApi.get<Competition>(id);
+      if (data.code === 200 && data.data) {
+        setCompetition(data.data);
       } else {
-        toast.error('加载比赛信息失败');
+        toast.error(data.msg || '比赛不存在');
+        navigate('/competitions');
       }
+    } catch {
+      toast.error('加载比赛信息失败');
     } finally {
       setLoading(false);
     }
   };
 
-  const checkPassword = () => {
-    if (competition && competition.needPassword) {
-      const verified = localStorage.getItem(`competition_${id}_verified`);
-      if (verified === 'true') setPasswordVerified(true);
-      else setPasswordModalVisible(true);
-    } else {
+  const checkPassword = async () => {
+    if (!competition) return;
+    if (!competition.needPassword) {
       setPasswordVerified(true);
+      return;
+    }
+    if (!isAuthenticated()) {
+      setPasswordVerified(false);
+      navigate('/login');
+      return;
+    }
+    try {
+      const data = await competitionApi.access(id);
+      if (data.code === 200 && data.data) {
+        setPasswordVerified(true);
+      } else {
+        setPasswordVerified(false);
+        setPasswordModalVisible(true);
+      }
+    } catch {
+      setPasswordVerified(false);
+      setPasswordModalVisible(true);
     }
   };
 
@@ -108,7 +116,6 @@ export const useCompetitionSubmissions = () => {
         toast.success('密码验证成功');
         setPasswordVerified(true);
         setPasswordModalVisible(false);
-        localStorage.setItem(`competition_${id}_verified`, 'true');
       } else {
         toast.error(data.msg || '密码错误');
       }
@@ -123,14 +130,14 @@ export const useCompetitionSubmissions = () => {
       const params: Record<string, string> = {
         pageNum: String(page),
         pageSize: String(pageSize),
-        cid: id!,
+        competitionId: id!,
       };
       if (status) params.status = status;
       if (language) params.language = language;
       const data = await submissionApi.list<Submission[]>(params);
       if (data.code === 200) setSubmissions(data.data || []);
 
-      const countParams: Record<string, string> = { cid: id! };
+      const countParams: Record<string, string> = { competitionId: id! };
       if (status) countParams.status = status;
       if (language) countParams.language = language;
       const countData = await submissionApi.count(countParams);
@@ -148,18 +155,13 @@ export const useCompetitionSubmissions = () => {
   };
 
   useEffect(() => {
-    if (!isAuthenticated()) {
-      toast.error('请先登录！');
-      navigate('/login');
-      return;
-    }
     loadDictOptions();
     loadCompetition();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, navigate]);
 
   useEffect(() => {
-    if (competition) checkPassword();
+    if (competition) void checkPassword();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [competition]);
 

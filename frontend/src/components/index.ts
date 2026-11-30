@@ -1,5 +1,5 @@
 // Layout
-export { AppLayout, Header, Sidebar } from './layout';
+export { AppLayout, Sidebar } from './Layout';
 
 // Auth
 export { default as AuthModal } from './auth/auth-modal';

@@ -23,11 +23,11 @@ public class Solve {
     private String name;
     @Column(name = "content")
     private String content;
-    @Column(name = "uid")
-    private Long uid;
+    @Column(name = "user_id")
+    private Long userId;
 
-    @Column(name = "pid")
-    private Long pid;
+    @Column(name = "problem_id")
+    private Long problemId;
     @Column(name = "create_time")
     private String createTime;
     @Column(name = "title")

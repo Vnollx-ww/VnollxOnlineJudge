@@ -1,4 +1,4 @@
-import { AppLayout } from '@/components/layout';
+import { AppLayout } from '@/components/Layout';
 
 interface RootLayoutProps {
   children: React.ReactNode;
