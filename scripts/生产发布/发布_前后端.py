@@ -228,6 +228,19 @@ def normalize_host(value: str) -> str:
     return host.strip("/")
 
 
+def ensure_windows_key_permissions(key: Path) -> None:
+    """Windows OpenSSH 会拒绝 ACL 过宽的私钥，自动收紧到当前用户可读。"""
+    if os.name != "nt":
+        return
+    icacls = resolve_tool("icacls")
+    log.doing(f"收紧私钥 ACL: {key}")
+    run([icacls, str(key), "/inheritance:r"], check=False)
+    run([icacls, str(key), "/remove:g", "*S-1-5-11", "*S-1-5-32-545"], check=False)
+    username = os.environ.get("USERNAME")
+    if username:
+        run([icacls, str(key), "/grant:r", f"{username}:R"], check=False)
+
+
 def ssh_base(user: str, host: str, key: Path) -> list[str]:
     return [
         resolve_tool("ssh"),
@@ -753,6 +766,7 @@ def main() -> int:
     log.ok("所需命令均已就绪")
     if not key.is_file():
         raise RuntimeError(f"SSH 私钥不存在: {key}")
+    ensure_windows_key_permissions(key)
     log.ok(f"SSH 私钥存在: {key}")
     if needs_tar and not (ROOT / "docker-compose.yml").is_file():
         raise RuntimeError("缺少 docker-compose.yml")
