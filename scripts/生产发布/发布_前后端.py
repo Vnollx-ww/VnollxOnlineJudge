@@ -1,26 +1,30 @@
 #!/usr/bin/env python3
 """Vnollx OJ 生产发布：后端蓝绿更新 + 前端静态资源无感替换。
 
+用法：
+  python scripts/生产发布/发布_前后端.py
+  python scripts/生产发布/发布_前后端.py --backend-and-frontend
+  python scripts/生产发布/发布_前后端.py --only-backend
+  python scripts/生产发布/发布_前后端.py --only-backend --yes
+  python scripts/生产发布/发布_前后端.py --only-nginx
+  python scripts/生产发布/发布_前后端.py --only-frontend
+  python scripts/生产发布/发布_前后端.py --only-frontend --skip-build
+  python scripts/生产发布/发布_前后端.py --skip-build
+  python scripts/生产发布/发布_前后端.py --skip-build --skip-upload
+  python scripts/生产发布/发布_前后端.py --skip-upload
+
 默认（全量）：
-  1. docker compose build vnollx vnollx-web
+  1. mvn clean -DskipTests package（复用本地 ~/.m2）+ docker compose build vnollx vnollx-web
   2. docker save -> dist/vnollx-prod-images.tar
   3. frontend: npm run build（产物 frontend/dist）
   4. scp 镜像包到服务器
   5. 交互确认后：同步 compose/nginx/脚本 -> 导入镜像 -> 蓝绿更新 vnollx
      -> 重建网关 vnollx-web -> 无感替换 static
 
-模式：
-  --only-backend           仅构建/发布后端（蓝绿）
-  --only-frontend          仅构建/发布前端 dist（.next -> live）
-  --backend-and-frontend   发布后端 + 前端 dist（不重建网关）
-  --only-nginx             仅重建网关（同步配置 + 重建 vnollx-web）
-  --skip-build             跳过本地构建，使用已有 tar / dist
-  --skip-upload            跳过 scp，使用服务器已有 tar
-  --yes                    跳过交互确认
-
-前置条件：
-  服务器已用 $REMOTE_DIR/docker-compose.yml 完成首次 docker compose up -d，
-  且 vnollx-web 已挂载 nginx/conf.d 与 static/（首次初始化不在本脚本内）。
+首次运行：
+  服务器无需预先启动编排。脚本检测到容器缺失时会自动：
+  启动 mysql/redis/rabbitmq/minio/go-judge -> 等待 MySQL 健康
+  -> 空库导入 sql/create_tables.sql -> 启动 vnollx + vnollx-web -> 等待健康。
 
 配置：复制同目录 .env.example 为 .env（.env 已被 gitignore）。
 """
@@ -295,8 +299,16 @@ def build_backend_image(backend_image: str) -> None:
     prod_cfg = ROOT / "src" / "main" / "resources" / "application-prod.yml"
     if not prod_cfg.is_file():
         raise RuntimeError("缺少 src/main/resources/application-prod.yml，构建出的后端镜像不会包含生产配置")
+    log.enter("Maven 打包后端")
+    log.doing("mvn clean -DskipTests package（复用本地 ~/.m2 缓存）")
+    run([resolve_tool("mvn"), "clean", "-DskipTests", "package"], cwd=ROOT)
+    jars = sorted((ROOT / "target").glob("*.jar"))
+    if not jars:
+        raise RuntimeError("Maven 未生成 target/*.jar")
+    log.ok(f"已生成 {jars[0].name}")
+    log.done(next_hint="构建后端 Docker 镜像")
     log.enter("构建后端镜像")
-    log.doing("docker compose build vnollx")
+    log.doing("docker compose build vnollx（只复制 jar，不在镜像内跑 Maven）")
     run([resolve_tool("docker"), "compose", "build", "vnollx"], cwd=ROOT)
     log.done(msg=f"后端镜像已构建：{backend_image}")
 
@@ -355,6 +367,7 @@ def sync_infra(*, user: str, host: str, key: Path, remote_dir: str) -> None:
             ROOT / "scripts/运维脚本/deploy-frontend-static.sh",
             f"{remote_dir}/scripts/deploy-frontend-static.sh",
         ),
+        (ROOT / "sql/create_tables.sql", f"{remote_dir}/sql/create_tables.sql"),
     ]
     for local, _ in files:
         if not local.is_file():
@@ -365,7 +378,7 @@ def sync_infra(*, user: str, host: str, key: Path, remote_dir: str) -> None:
         user,
         host,
         key,
-        f"mkdir -p {remote_dir}/nginx/conf.d/includes {remote_dir}/scripts {remote_dir}/static",
+        f"mkdir -p {remote_dir}/nginx/conf.d/includes {remote_dir}/scripts {remote_dir}/static {remote_dir}/sql",
         doing=f"确保 {remote_dir} 目录结构存在",
     )
     for local, target in files:
@@ -397,21 +410,149 @@ def load_remote_images(*, user: str, host: str, key: Path, remote_dir: str, tar_
     log.done()
 
 
-def ensure_stack_running(
-    *, user: str, host: str, key: Path, remote_dir: str, nginx_container: str
+def required_containers(nginx_container: str) -> list[str]:
+    return ["mysql", "redis", "rabbitmq", "minio", "go-judge", "vnollx", nginx_container]
+
+
+def stack_ready(*, user: str, host: str, key: Path, nginx_container: str) -> bool:
+    return all(
+        remote_ok(user, host, key, f"docker inspect {name} >/dev/null 2>&1")
+        for name in required_containers(nginx_container)
+    )
+
+
+def ensure_middleware_images(*, user: str, host: str, key: Path) -> None:
+    log.enter("检查服务器中间件镜像")
+    remote_run(
+        user,
+        host,
+        key,
+        """
+set -e
+pull_image() {
+  image="$1"
+  if ! docker image inspect "$image" >/dev/null 2>&1; then
+    echo "拉取 $image"
+    docker pull "$image"
+  fi
+}
+pull_image mysql:8.0
+pull_image redis:7
+pull_image rabbitmq:3-management
+if ! docker image inspect minio/minio:RELEASE.2025-04-22T22-12-26Z >/dev/null 2>&1; then
+  echo "拉取 MinIO（华为云 SWR 镜像）"
+  docker pull swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
+  docker tag swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/minio/minio:RELEASE.2025-04-22T22-12-26Z minio/minio:RELEASE.2025-04-22T22-12-26Z
+fi
+if ! docker image inspect vnollx-judge:latest >/dev/null 2>&1; then
+  echo "缺少 vnollx-judge:latest 镜像，请先执行 docker load 导入该镜像" >&2
+  exit 1
+fi
+""".strip(),
+        doing="检查/拉取 mysql、redis、rabbitmq、minio、vnollx-judge",
+    )
+    log.done(msg="中间件镜像已就绪")
+
+
+def wait_mysql_healthy(*, user: str, host: str, key: Path) -> None:
+    log.doing("等待 MySQL 健康")
+    remote_run(
+        user,
+        host,
+        key,
+        """
+set -e
+for i in $(seq 1 90); do
+  if docker exec mysql sh -c 'mysqladmin ping -h 127.0.0.1 -P 3306 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent' >/dev/null 2>&1; then
+    exit 0
+  fi
+  sleep 2
+done
+echo "MySQL 健康检查超时（180s）" >&2
+exit 1
+""".strip(),
+        doing="mysqladmin ping",
+    )
+
+
+def import_schema_if_empty(*, user: str, host: str, key: Path, remote_dir: str) -> None:
+    log.enter("检查数据库初始化")
+    remote_run(
+        user,
+        host,
+        key,
+        f"""
+set -e
+table_count=$(docker exec mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SHOW TABLES" vnollxonlinejudge' 2>/dev/null | wc -l)
+if [ "$table_count" -eq 0 ]; then
+  echo "数据库为空，导入 {remote_dir}/sql/create_tables.sql"
+  docker exec -i mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" vnollxonlinejudge' < {remote_dir}/sql/create_tables.sql
+else
+  echo "数据库已有 $table_count 张表，跳过初始化"
+fi
+""".strip(),
+        doing="空库导入 sql/create_tables.sql",
+    )
+    log.done()
+
+
+def wait_backend_healthy(
+    *, user: str, host: str, key: Path, container: str, timeout_sec: int = 300
 ) -> None:
-    required = ["vnollx", nginx_container, "mysql", "redis", "rabbitmq", "minio"]
-    missing = [
-        name
-        for name in required
-        if not remote_ok(user, host, key, f"docker inspect {name} >/dev/null 2>&1")
-    ]
-    if missing:
-        raise RuntimeError(
-            "服务器缺少容器: " + ", ".join(missing)
-            + f"。请先确保 {remote_dir}/docker-compose.yml 已启动完整编排"
-            "（docker compose up -d），再执行发布。"
+    tries = max(1, timeout_sec // 3)
+    script = """
+set -e
+for i in $(seq 1 __TRIES__); do
+  ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' __CONTAINER__ 2>/dev/null | awk 'NF {print $1; exit}')
+  if [ -n "$ip" ] && curl -sf --connect-timeout 3 "http://$ip:8080/api/v1/problem/count" >/dev/null; then
+    exit 0
+  fi
+  sleep 3
+done
+echo "__CONTAINER__ 健康检查超时" >&2
+exit 1
+""".replace("__CONTAINER__", container).replace("__TRIES__", str(tries)).strip()
+    log.doing(f"等待 {container} 健康")
+    remote_run(user, host, key, script, doing=f"等待 {container} 健康")
+
+
+def bootstrap_stack(
+    *,
+    user: str,
+    host: str,
+    key: Path,
+    remote_dir: str,
+    nginx_container: str,
+    gateway_port: str,
+    upload_static: bool,
+    dist: Path,
+) -> None:
+    """服务器首次初始化：启动完整编排、导入空库、拉起后端和网关。"""
+    log.enter("服务器首次初始化")
+    ensure_middleware_images(user=user, host=host, key=key)
+    if upload_static:
+        replace_remote_static(
+            user=user, host=host, key=key, remote_dir=remote_dir, dist=dist
         )
+    remote_run(
+        user,
+        host,
+        key,
+        f"cd {remote_dir} && docker compose up -d --no-build mysql redis rabbitmq minio go-judge",
+        doing="启动 mysql / redis / rabbitmq / minio / go-judge",
+    )
+    wait_mysql_healthy(user=user, host=host, key=key)
+    import_schema_if_empty(user=user, host=host, key=key, remote_dir=remote_dir)
+    remote_run(
+        user,
+        host,
+        key,
+        f"cd {remote_dir} && docker compose up -d --no-build vnollx vnollx-web",
+        doing="启动 vnollx + vnollx-web",
+    )
+    wait_backend_healthy(user=user, host=host, key=key, container="vnollx")
+    wait_gateway_healthy(user=user, host=host, key=key, gateway_port=gateway_port)
+    log.done(msg="首次初始化完成")
 
 
 def gateway_image_exists(*, user: str, host: str, key: Path, gateway_image: str) -> bool:
@@ -507,6 +648,19 @@ def deploy_backend(*, user: str, host: str, key: Path, remote_dir: str) -> None:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Vnollx OJ 生产发布：后端蓝绿 + 前端静态资源无感替换",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""用法：
+  python scripts/生产发布/发布_前后端.py
+  python scripts/生产发布/发布_前后端.py --backend-and-frontend
+  python scripts/生产发布/发布_前后端.py --only-backend
+  python scripts/生产发布/发布_前后端.py --only-backend --yes
+  python scripts/生产发布/发布_前后端.py --only-nginx
+  python scripts/生产发布/发布_前后端.py --only-frontend
+  python scripts/生产发布/发布_前后端.py --only-frontend --skip-build
+  python scripts/生产发布/发布_前后端.py --skip-build
+  python scripts/生产发布/发布_前后端.py --skip-build --skip-upload
+  python scripts/生产发布/发布_前后端.py --skip-upload
+""",
     )
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument(
@@ -592,6 +746,8 @@ def main() -> int:
     tools = ["docker", "ssh", "scp"]
     if needs_dist and not args.skip_build:
         tools.append("npm")
+    if needs_backend_image and not args.skip_build:
+        tools.append("mvn")
     log.doing(f"检查 {' / '.join(tools)}")
     require_tools(tools)
     log.ok("所需命令均已就绪")
@@ -705,94 +861,119 @@ def main() -> int:
     try:
         if only_frontend:
             sync_infra(user=user, host=host, key=key, remote_dir=remote_dir)
+            if not stack_ready(
+                user=user, host=host, key=key, nginx_container=nginx_container
+            ):
+                raise RuntimeError(
+                    "服务器编排尚未启动。首次请执行全量发布或 --only-backend，"
+                    "由脚本自动完成初始化。"
+                )
             replace_remote_static(
                 user=user, host=host, key=key, remote_dir=remote_dir, dist=FRONTEND_DIST
             )
             log.success_banner([f"前端静态: {remote_dir}/static", "更新方式: .next → live 无感切换"])
 
-        elif only_nginx:
-            sync_infra(user=user, host=host, key=key, remote_dir=remote_dir)
-            ensure_stack_running(
-                user=user, host=host, key=key, remote_dir=remote_dir,
-                nginx_container=nginx_container,
-            )
-            load_remote_images(
-                user=user, host=host, key=key, remote_dir=remote_dir, tar_name=tar_name
-            )
-            if not gateway_image_exists(
-                user=user, host=host, key=key, gateway_image=gateway_image
-            ):
-                raise RuntimeError(f"服务器缺少网关镜像: {gateway_image}")
-            recreate_gateway(
-                user=user, host=host, key=key, remote_dir=remote_dir, gateway_port=gateway_port
-            )
-            log.success_banner([f"gateway 镜像: {gateway_image}", "更新方式: 重建 vnollx-web"])
-
-        elif only_backend:
-            sync_infra(user=user, host=host, key=key, remote_dir=remote_dir)
-            ensure_stack_running(
-                user=user, host=host, key=key, remote_dir=remote_dir,
-                nginx_container=nginx_container,
-            )
-            load_remote_images(
-                user=user, host=host, key=key, remote_dir=remote_dir, tar_name=tar_name
-            )
-            deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
-            log.success_banner(
-                [
-                    f"backend 镜像: {backend_image}",
-                    f"镜像包路径:   {remote_dir}/{tar_name}",
-                    "更新方式:     蓝绿（结束后仍是 vnollx）",
-                    "未更新:       nginx / 前端 dist",
-                ]
-            )
-
-        elif backend_and_frontend:
-            sync_infra(user=user, host=host, key=key, remote_dir=remote_dir)
-            ensure_stack_running(
-                user=user, host=host, key=key, remote_dir=remote_dir,
-                nginx_container=nginx_container,
-            )
-            load_remote_images(
-                user=user, host=host, key=key, remote_dir=remote_dir, tar_name=tar_name
-            )
-            deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
-            replace_remote_static(
-                user=user, host=host, key=key, remote_dir=remote_dir, dist=FRONTEND_DIST
-            )
-            log.success_banner(
-                [
-                    f"backend 镜像: {backend_image}",
-                    f"前端静态:     {remote_dir}/static",
-                    "更新方式:     蓝绿 + .next → live（不重建网关）",
-                ]
-            )
-
         else:
             sync_infra(user=user, host=host, key=key, remote_dir=remote_dir)
-            ensure_stack_running(
-                user=user, host=host, key=key, remote_dir=remote_dir,
-                nginx_container=nginx_container,
-            )
             load_remote_images(
                 user=user, host=host, key=key, remote_dir=remote_dir, tar_name=tar_name
             )
-            deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
-            recreate_gateway(
-                user=user, host=host, key=key, remote_dir=remote_dir, gateway_port=gateway_port
-            )
-            replace_remote_static(
-                user=user, host=host, key=key, remote_dir=remote_dir, dist=FRONTEND_DIST
-            )
-            log.success_banner(
-                [
-                    f"backend 镜像: {backend_image}",
-                    f"gateway 镜像: {gateway_image}",
-                    f"前端静态:     {remote_dir}/static",
-                    f"镜像包路径:   {remote_dir}/{tar_name}",
-                    "更新方式:     后端蓝绿 + 网关重建 + 前端无感替换",
-                ]
-            )
+
+            bootstrapped = False
+            if not stack_ready(
+                user=user, host=host, key=key, nginx_container=nginx_container
+            ):
+                if not needs_backend_image:
+                    raise RuntimeError(
+                        "服务器尚未初始化，首次请执行全量发布或 --only-backend。"
+                    )
+                bootstrap_stack(
+                    user=user,
+                    host=host,
+                    key=key,
+                    remote_dir=remote_dir,
+                    nginx_container=nginx_container,
+                    gateway_port=gateway_port,
+                    upload_static=needs_dist,
+                    dist=FRONTEND_DIST,
+                )
+                bootstrapped = True
+
+            if bootstrapped:
+                log.success_banner(
+                    [
+                        f"backend 镜像: {backend_image}",
+                        f"gateway 镜像: {gateway_image}",
+                        (
+                            f"前端静态:     {remote_dir}/static"
+                            if needs_dist
+                            else "前端静态:     未上传（可再执行 --only-frontend）"
+                        ),
+                        f"访问地址:     http://{host}:{gateway_port}",
+                        "更新方式:     首次初始化（完整编排已启动）",
+                    ]
+                )
+
+            elif only_nginx:
+                if not gateway_image_exists(
+                    user=user, host=host, key=key, gateway_image=gateway_image
+                ):
+                    raise RuntimeError(f"服务器缺少网关镜像: {gateway_image}")
+                recreate_gateway(
+                    user=user, host=host, key=key, remote_dir=remote_dir, gateway_port=gateway_port
+                )
+                log.success_banner([f"gateway 镜像: {gateway_image}", "更新方式: 重建 vnollx-web"])
+
+            elif only_backend:
+                import_schema_if_empty(
+                    user=user, host=host, key=key, remote_dir=remote_dir
+                )
+                deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
+                log.success_banner(
+                    [
+                        f"backend 镜像: {backend_image}",
+                        f"镜像包路径:   {remote_dir}/{tar_name}",
+                        "更新方式:     蓝绿（结束后仍是 vnollx）",
+                        "未更新:       nginx / 前端 dist",
+                    ]
+                )
+
+            elif backend_and_frontend:
+                import_schema_if_empty(
+                    user=user, host=host, key=key, remote_dir=remote_dir
+                )
+                deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
+                replace_remote_static(
+                    user=user, host=host, key=key, remote_dir=remote_dir, dist=FRONTEND_DIST
+                )
+                log.success_banner(
+                    [
+                        f"backend 镜像: {backend_image}",
+                        f"前端静态:     {remote_dir}/static",
+                        "更新方式:     蓝绿 + .next → live（不重建网关）",
+                    ]
+                )
+
+            else:
+                import_schema_if_empty(
+                    user=user, host=host, key=key, remote_dir=remote_dir
+                )
+                deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
+                recreate_gateway(
+                    user=user, host=host, key=key, remote_dir=remote_dir, gateway_port=gateway_port
+                )
+                replace_remote_static(
+                    user=user, host=host, key=key, remote_dir=remote_dir, dist=FRONTEND_DIST
+                )
+                log.success_banner(
+                    [
+                        f"backend 镜像: {backend_image}",
+                        f"gateway 镜像: {gateway_image}",
+                        f"前端静态:     {remote_dir}/static",
+                        f"镜像包路径:   {remote_dir}/{tar_name}",
+                        "更新方式:     后端蓝绿 + 网关重建 + 前端无感替换",
+                    ]
+                )
 
         if needs_tar and not args.skip_upload:
             cleanup_remote_tar(

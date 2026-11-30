@@ -3,7 +3,8 @@
 .gitignore
 .idea
 .claude
-target/
+target/*
+!target/*.jar
 dist/
 judge-data/
 frontend/node_modules/
