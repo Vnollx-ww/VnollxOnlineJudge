@@ -35,8 +35,6 @@ export interface Problem {
   inputFormat?: string;
   outputFormat?: string;
   examples?: ProblemExampleItem[];
-  inputExample?: string;
-  outputExample?: string;
   hint?: string;
   difficulty?: string;
   timeLimit?: number;
@@ -100,8 +98,7 @@ const languageTemplates: Record<string, string> = {
 
 const getLanguageTemplate = (language: string) =>
   languageTemplates[language] ||
-  languageTemplates[language.toLowerCase()] ||
-  (language.toLowerCase() === 'golang' ? languageTemplates.go : '');
+  languageTemplates[language.toLowerCase()] || '';
 
 const buildSubmitLanguageOptions = (data?: DictData[]) => {
   const options = (data || [])

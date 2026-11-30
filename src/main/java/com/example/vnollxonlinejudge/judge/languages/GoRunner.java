@@ -5,8 +5,6 @@ import com.example.vnollxonlinejudge.judge.GoJudgeClient;
 import com.example.vnollxonlinejudge.judge.GoJudgeCommand;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-
 @Component
 public class GoRunner extends AbstractLanguageRunner {
 
@@ -20,11 +18,6 @@ public class GoRunner extends AbstractLanguageRunner {
     @Override
     public String name() {
         return "go";
-    }
-
-    @Override
-    public List<String> aliases() {
-        return List.of("golang");
     }
 
     @Override

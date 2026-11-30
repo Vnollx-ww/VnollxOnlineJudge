@@ -66,14 +66,11 @@ class UserServiceImplTest {
     }
 
     @Test
-    void missingOptionDoesNotThrowAndKeepsEmail() {
-        when(userMapper.updateById(any(User.class))).thenReturn(1);
-
-        service.updateUserInfo(null, "attacker@example.com", "NewName", null, 7L, null, null);
-
-        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userMapper).updateById(captor.capture());
-        assertThat(captor.getValue().getEmail()).isEqualTo("old@example.com");
+    void missingOptionIsRejected() {
+        assertThatThrownBy(() -> service.updateUserInfo(
+                null, "attacker@example.com", "NewName", null, 7L, null, null))
+                .isInstanceOf(BusinessException.class);
+        verify(userMapper, never()).updateById(any(User.class));
     }
 
     @Test

@@ -300,14 +300,12 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             if (teamCompetition && submission.getTeamId() == null) {
                 continue;
             }
-            if (!teamCompetition && submission.getUserId() == null && submission.getUserName() == null) {
+            if (!teamCompetition && submission.getUserId() == null) {
                 continue;
             }
             submitCounts.merge(problemId, 1, Integer::sum);
             if (STATUS_ACCEPTED.equals(submission.getStatus())) {
-                Object participant = teamCompetition
-                        ? submission.getTeamId()
-                        : (submission.getUserId() != null ? submission.getUserId() : (Object) submission.getUserName());
+                Object participant = teamCompetition ? submission.getTeamId() : submission.getUserId();
                 passParticipants.computeIfAbsent(problemId, k -> new HashSet<>()).add(participant);
             }
         }
@@ -349,20 +347,20 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
                 CompetitionRanklistVo.UserRankVo userRankVo = createEmptyRankUser(user.getId(), user.getName(), problemRanks);
                 userRankVo.setPassCount(user.getPassCount() == null ? 0 : user.getPassCount());
                 userRankVo.setPenaltyTime(user.getPenaltyTime() == null ? 0 : user.getPenaltyTime());
-                userMap.put(userRankKey(user.getId(), user.getName()), userRankVo);
+                userMap.put(userRankKey(user.getId()), userRankVo);
             }
             // 为不在 competition_user 中的提交者批量补权威用户名（按 userId 聚合，避免 uname 伪造污染他人行）
             Set<Long> missingUids = new HashSet<>();
             for (Submission submission : submissions) {
                 if (submission.getUserId() != null
-                        && !userMap.containsKey(userRankKey(submission.getUserId(), submission.getUserName()))) {
+                        && !userMap.containsKey(userRankKey(submission.getUserId()))) {
                     missingUids.add(submission.getUserId());
                 }
             }
             if (!missingUids.isEmpty()) {
                 for (User user : userService.getUsersByIds(missingUids)) {
                     if (user != null && user.getId() != null) {
-                        userMap.putIfAbsent(userRankKey(user.getId(), user.getName()),
+                        userMap.putIfAbsent(userRankKey(user.getId()),
                                 createEmptyRankUser(user.getId(), user.getName(), problemRanks));
                     }
                 }
@@ -375,7 +373,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             if (problemId == null || !problemOrderMap.containsKey(problemId) || !isJudgedStatus(submission.getStatus())) {
                 continue;
             }
-            if (!teamCompetition && submission.getUserId() == null && submission.getUserName() == null) {
+            if (!teamCompetition && submission.getUserId() == null) {
                 continue;
             }
             String rankKey;
@@ -386,7 +384,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
                 }
                 rankKey = getTeamRankKey(submission.getTeamId());
             } else {
-                rankKey = userRankKey(submission.getUserId(), submission.getUserName());
+                rankKey = userRankKey(submission.getUserId());
             }
             CompetitionRanklistVo.UserRankVo userRankVo = userMap.get(rankKey);
             if (userRankVo == null) {
@@ -591,8 +589,8 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         return "TEAM:" + teamId;
     }
 
-    private String userRankKey(Long userId, String fallbackName) {
-        return userId != null ? "U" + userId : String.valueOf(fallbackName);
+    private String userRankKey(Long userId) {
+        return "U" + userId;
     }
 
     private boolean isJudgedStatus(String status) {

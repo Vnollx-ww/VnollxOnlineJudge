@@ -116,8 +116,6 @@ create table problem
     time_limit     int                  null,
     memory_limit   int                  null,
     difficulty     varchar(255)         null,
-    input_example  varchar(255)         null,
-    output_example varchar(255)         null,
     datazip        varchar(255)         null,
     judge_mode     varchar(20) default 'standard' null,
     checker_file   varchar(255)         null,

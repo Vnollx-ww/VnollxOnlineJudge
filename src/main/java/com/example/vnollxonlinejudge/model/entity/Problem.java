@@ -33,12 +33,6 @@ public class Problem {
     @Column(name = "difficulty")
     private String difficulty;
 
-    @Column(name = "input_example")
-    private String inputExample;
-
-    @Column(name = "output_example")
-    private String outputExample;
-
     @Column(name = "datazip")
     private String datazip;
 

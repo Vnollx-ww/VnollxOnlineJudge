@@ -27,7 +27,6 @@ public class TokenFilter implements Filter {
             "/api/v1/user/login",
             "/api/v1/user/register",
             "/api/v1/user/forget",
-            "/api/v1/problem/\\d+",
             "/api/v1/problem/count",
             "/api/v1/user/count",
             "/api/v1/competition/count",

@@ -31,8 +31,6 @@ export interface Problem {
   inputFormat: string;
   outputFormat: string;
   examples?: ProblemExampleItem[];
-  inputExample?: string;
-  outputExample?: string;
   hint: string;
   submitCount: number;
   passCount: number;
@@ -132,8 +130,7 @@ let idx = 0;
 
 const getLanguageTemplate = (language: string) =>
   languageTemplates[language] ||
-  languageTemplates[language.toLowerCase()] ||
-  (language.toLowerCase() === 'golang' ? languageTemplates.go : '');
+  languageTemplates[language.toLowerCase()] || '';
 
 const buildSubmitLanguageOptions = (data?: DictData[]) => {
   const options = (data || [])
@@ -259,7 +256,7 @@ export const useProblemDetail = () => {
         cpp: 'cpp', 'c++': 'cpp', c: 'cpp',
         python: 'python', py: 'python', python3: 'python',
         java: 'java',
-        go: 'go', golang: 'go',
+        go: 'go',
       };
       const mappedLang = langMap[lang.toLowerCase()] || language;
       if (mappedLang !== language) setLanguage(mappedLang);

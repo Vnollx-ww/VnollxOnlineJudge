@@ -228,7 +228,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (current == null) {
             throw new BusinessException(ERROR_USER_NOT_EXIST);
         }
-        String action = option == null || option.isBlank() ? "name" : option;
+        if (option == null || option.isBlank()) {
+            throw new BusinessException("缺少个人信息修改类型");
+        }
+        String action = option;
         if (!"name".equals(action) && !"email".equals(action) && !"avatar".equals(action)) {
             throw new BusinessException("不支持的个人信息修改类型");
         }

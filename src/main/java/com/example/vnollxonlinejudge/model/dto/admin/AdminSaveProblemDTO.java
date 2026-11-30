@@ -45,12 +45,6 @@ public class AdminSaveProblemDTO {
     /** 多组样例，表单传入时为 JSON 字符串，如 [{"input":"...","output":"...","sortOrder":0}] */
     private String examples;
 
-    /** 兼容：单组输入样例（当 examples 为空时使用） */
-    private String inputExample;
-
-    /** 兼容：单组输出样例（当 examples 为空时使用） */
-    private String outputExample;
-
     /** 解析 examples JSON 为列表，供业务层使用 */
     public List<ProblemExampleItemDTO> getExamplesList() {
         if (examples == null || examples.trim().isEmpty()) {

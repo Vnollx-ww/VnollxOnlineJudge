@@ -148,7 +148,7 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
         String language = option == null ? "C++" : switch (option) {
             case "java" -> "Java";
             case "python" -> "Python";
-            case "go", "golang" -> "Golang";
+            case "go" -> "Golang";
             case "javascript" -> "JavaScript";
             default -> "C++";
         };

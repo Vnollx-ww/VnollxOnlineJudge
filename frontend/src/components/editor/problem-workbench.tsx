@@ -32,8 +32,6 @@ export interface ProblemWorkbenchProps {
   tabActions?: ReactNode;
   /** 面板最右的主操作（如保存并提交） */
   primaryAction?: ReactNode;
-  /** @deprecated 兼容旧 API：等价于 primaryAction */
-  bottomActions?: ReactNode;
   /** localStorage 中持久化布局尺寸的 key 前缀 */
   storageKey?: string;
   className?: string;
@@ -78,11 +76,10 @@ const ProblemWorkbench: React.FC<ProblemWorkbenchProps> = ({
   bottomContent,
   tabActions,
   primaryAction,
-  bottomActions,
   storageKey,
   className,
 }) => {
-  const resolvedPrimary = primaryAction ?? bottomActions;
+  const resolvedPrimary = primaryAction;
   const leftKey = storageKey ? `${storageKey}:leftPct` : '';
   const bottomKey = storageKey ? `${storageKey}:bottomPx` : '';
   const collapseKey = storageKey ? `${storageKey}:bottomCollapsed` : '';

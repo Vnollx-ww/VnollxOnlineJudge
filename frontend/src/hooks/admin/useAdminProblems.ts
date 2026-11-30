@@ -21,8 +21,6 @@ export interface Problem {
   judgeMode?: string;
   checkerFile?: string;
   floatTolerance?: number;
-  inputExample?: string;
-  outputExample?: string;
   hint?: string;
   open: boolean;
   submitCount: number;
@@ -191,8 +189,6 @@ export const useAdminProblems = () => {
       if (values.judgeMode === 'float') formData.append('floatTolerance', String(values.floatTolerance ?? 0.0001));
       const validExamples = examplesList.filter((e) => (e.input ?? '').trim() || (e.output ?? '').trim());
       formData.append('examples', JSON.stringify(validExamples.map((e, i) => ({ input: e.input ?? '', output: e.output ?? '', sortOrder: i }))));
-      formData.append('inputExample', validExamples[0]?.input ?? '');
-      formData.append('outputExample', validExamples[0]?.output ?? '');
       formData.append('hint', values.hint || '');
       formData.append('open', values.open ? 'true' : 'false');
       if (tags.length > 0) tags.forEach((tag) => formData.append('tags', tag));

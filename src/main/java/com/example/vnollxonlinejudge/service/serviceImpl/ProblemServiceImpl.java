@@ -120,8 +120,6 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
                 .inputFormat(dto.getInputFormat())
                 .outputFormat(dto.getOutputFormat())
                 .judgeMode(judgeMode)
-                .inputExample(dto.getInputExample())
-                .outputExample(dto.getOutputExample())
                 .hint(dto.getHint())
                 .open(Objects.equals(dto.getOpen(), "true"))
                 .build();
@@ -139,9 +137,6 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
         List<ProblemExampleItemDTO> exampleList = dto.getExamplesList();
         if (exampleList != null && !exampleList.isEmpty()) {
             problemExampleService.saveExamples(problem.getId(), exampleList);
-            problem.setInputExample(exampleList.get(0).getInput());
-            problem.setOutputExample(exampleList.get(0).getOutput());
-            updateById(problem);
         }
         // 2. 使用获取到的ID处理文件上传
         try {
@@ -230,8 +225,6 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
         List<ProblemExampleItemDTO> exampleList = dto.getExamplesList();
         if (exampleList != null && !exampleList.isEmpty()) {
             problemExampleService.saveExamples(problem.getId(), exampleList);
-            problem.setInputExample(exampleList.get(0).getInput());
-            problem.setOutputExample(exampleList.get(0).getOutput());
         }
         problemTagService.deleteTagByProblem(problem.getId());
         for (String s: dto.getTags()){
@@ -278,10 +271,6 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
         List<ProblemExampleVo> examples = problemExampleService.listByProblemId(problem.getId());
         if (examples != null) {
             vo.setExamples(examples);
-            if (!examples.isEmpty()) {
-                vo.setInputExample(examples.get(0).getInput());
-                vo.setOutputExample(examples.get(0).getOutput());
-            }
         }
         return vo;
     }

@@ -88,7 +88,6 @@ const normalizeLanguage = (lang?: string): string => {
   if (lang === 'cpp') return 'cpp';
   if (lang === 'python') return 'python';
   if (lang === 'java') return 'java';
-  if (lang === 'golang') return 'go';
   if (lang === 'javascript') return 'javascript';
   return lang;
 };

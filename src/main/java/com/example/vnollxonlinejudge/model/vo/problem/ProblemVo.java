@@ -14,10 +14,6 @@ public class ProblemVo {
     private Integer timeLimit;
     private Integer memoryLimit;
     private String difficulty;
-    /** @deprecated 请使用 examples，兼容旧前端 */
-    private String inputExample;
-    /** @deprecated 请使用 examples，兼容旧前端 */
-    private String outputExample;
     /** 多组输入输出样例（来自 problem_example 表） */
     private List<ProblemExampleVo> examples;
     private String hint;
@@ -45,8 +41,6 @@ public class ProblemVo {
         this.timeLimit = problem.getTimeLimit();
         this.memoryLimit = problem.getMemoryLimit();
         this.difficulty = problem.getDifficulty();
-        this.inputExample = problem.getInputExample();
-        this.outputExample = problem.getOutputExample();
         this.hint = problem.getHint();
         this.inputFormat = problem.getInputFormat();
         this.outputFormat = problem.getOutputFormat();
