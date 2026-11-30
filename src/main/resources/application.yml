@@ -64,7 +64,7 @@ spring:
 
 minio:
   # 第一个端点为主端点；本地单机只配一个即可。
-  # 凭据需与 docker-compose/.env 中的 MINIO_ROOT_USER / MINIO_ROOT_PASSWORD 保持一致
+  # 凭据需与 docker-compose.yml 中 minio 服务的 MINIO_ROOT_USER / MINIO_ROOT_PASSWORD 保持一致
   endpoints:
     - url: http://localhost:9000
       access-key: minioadmin

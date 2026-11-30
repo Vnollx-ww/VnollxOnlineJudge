@@ -37,7 +37,8 @@ public class MinioServiceImpl implements OssService {
 
     private final List<MinioClient> minioClients;
     private final MinioClient primaryClient;
-    private final String primaryEndpoint;
+    /** 返回给浏览器的对象 URL 基础地址（minio.public-url，未配置回退主端点）。 */
+    private final String publicEndpoint;
     private final List<MinioProperties.Endpoint> endpoints;
 
     @Autowired
@@ -47,7 +48,7 @@ public class MinioServiceImpl implements OssService {
         }
         this.minioClients = minioClients;
         this.primaryClient = minioClients.get(0);
-        this.primaryEndpoint = properties.primary().getUrl();
+        this.publicEndpoint = properties.publicBaseUrl();
         this.endpoints = properties.getEndpoints();
     }
 
@@ -105,7 +106,7 @@ public class MinioServiceImpl implements OssService {
                     .stream(avatar.getInputStream(), avatar.getSize(), -1)
                     .contentType(avatar.getContentType())
                     .build());
-            return primaryEndpoint + "/" + AVATAR_BUCKET + "/" + fileUrl;
+            return publicEndpoint + "/" + AVATAR_BUCKET + "/" + fileUrl;
         } catch (Exception e) {
             logger.error("头像上传失败: {}", e.getMessage());
             throw new IOException("头像上传失败: " + e.getMessage(), e);
@@ -124,7 +125,7 @@ public class MinioServiceImpl implements OssService {
                     .stream(file.getInputStream(), file.getSize(), -1)
                     .contentType(file.getContentType())
                     .build());
-            return primaryEndpoint + "/" + AVATAR_BUCKET + "/" + objectKey;
+            return publicEndpoint + "/" + AVATAR_BUCKET + "/" + objectKey;
         } catch (Exception e) {
             logger.error("图片上传失败: {}", e.getMessage());
             throw new IOException("图片上传失败: " + e.getMessage(), e);

@@ -11,8 +11,8 @@ import java.util.List;
  *
  * <p>列表中的第一个端点为"主端点"：
  * <ul>
- *   <li>读取（题面、生成头像/图片访问 URL）只走主端点</li>
- *   <li>写入（题目测试数据 zip、checker.cpp）双写到所有端点，保证多机 Agent 看到一致的数据</li>
+ *   <li>读取与写入都走配置的端点（题目测试数据 zip、checker.cpp 双写到所有端点）</li>
+ *   <li>返回给浏览器的头像/图片 URL 使用 {@code public-url}，未配置时回退主端点 URL</li>
  * </ul>
  *
  * <pre>
@@ -31,15 +31,29 @@ import java.util.List;
 public class MinioProperties {
 
     private List<Endpoint> endpoints = new ArrayList<>();
+    /** 浏览器访问对象用的基础 URL（不配置时回退主端点 URL）。 */
+    private String publicUrl;
 
     public List<Endpoint> getEndpoints() { return endpoints; }
     public void setEndpoints(List<Endpoint> endpoints) { this.endpoints = endpoints; }
+
+    public String getPublicUrl() { return publicUrl; }
+    public void setPublicUrl(String publicUrl) { this.publicUrl = publicUrl; }
 
     public Endpoint primary() {
         if (endpoints == null || endpoints.isEmpty()) {
             throw new IllegalStateException("未配置 MinIO 端点：请在 application.yml 中配置 minio.endpoints[]");
         }
         return endpoints.get(0);
+    }
+
+    /** 生成浏览器可访问的对象 URL 时使用；未配置 public-url 时回退主端点。 */
+    public String publicBaseUrl() {
+        if (publicUrl != null && !publicUrl.isBlank()) {
+            String value = publicUrl.trim();
+            return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+        }
+        return primary().getUrl();
     }
 
     public static class Endpoint {

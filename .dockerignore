@@ -1,0 +1,14 @@
+# Docker 构建上下文排除项（勿把密钥、依赖和产物打进上下文）
+.git
+.gitignore
+.idea
+.claude
+target/
+dist/
+judge-data/
+frontend/node_modules/
+frontend/dist/
+*.pem
+.env
+.env.*
+docker-compose.yml

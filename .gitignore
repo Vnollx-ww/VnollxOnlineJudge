@@ -18,10 +18,11 @@ target/
 *.iml
 *.ipr
 *.env
-.env.prod
 application-local.yml
 application-prod.yml
 docker-compose.yml
+vnollx.pem
+static/
 ### NetBeans ###
 /nbproject/private/
 /nbbuild/
@@ -37,3 +38,7 @@ build/
 
 ### 镜像导出包 ###
 dist/
+
+### Python ###
+__pycache__/
+*.pyc
