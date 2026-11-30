@@ -18,6 +18,9 @@ public interface ProblemService {
     /** 仅查询 id、time_limit、memory_limit，供提交时取评测限制 */
     Problem getProblemLimits(Long problemId);
 
+    /** 批量查询题目评测限制（id/time_limit/memory_limit），供 OI 赛后结算避免逐题查询。 */
+    Map<Long, Problem> getProblemLimitMap(Collection<Long> ids);
+
     /** 批量查询题目基础信息（id/title/difficulty），避免逐题查询。 */
     Map<Long, ProblemBasicVo> getProblemBasicMap(Collection<Long> ids);
 

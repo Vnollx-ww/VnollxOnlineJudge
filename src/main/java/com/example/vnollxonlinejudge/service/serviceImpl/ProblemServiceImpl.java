@@ -102,6 +102,18 @@ public class ProblemServiceImpl extends ServiceImpl<ProblemMapper, Problem> impl
     }
 
     @Override
+    public Map<Long, Problem> getProblemLimitMap(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        LambdaQueryWrapper<Problem> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.select(Problem::getId, Problem::getTimeLimit, Problem::getMemoryLimit)
+                .in(Problem::getId, ids);
+        return this.list(queryWrapper).stream()
+                .collect(Collectors.toMap(Problem::getId, problem -> problem, (a, b) -> a));
+    }
+
+    @Override
     @Transactional
     public ProblemVo createProblem(AdminSaveProblemDTO dto) {
         if (dto.getTestCaseFile() == null || dto.getTestCaseFile().isEmpty()) {

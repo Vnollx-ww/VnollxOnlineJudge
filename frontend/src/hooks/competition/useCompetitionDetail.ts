@@ -15,6 +15,7 @@ export interface Competition {
   beginTime: string;
   endTime: string;
   needPassword: boolean;
+  rule?: 'ACM' | 'OI' | string;
 }
 
 export interface CompetitionProblem {

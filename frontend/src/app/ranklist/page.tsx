@@ -1,6 +1,6 @@
 import { Trophy } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { PageSurface, PagePagination } from '@/components';
+import { PageSurface, PagePagination, EmptyState } from '@/components';
 import { useRanklist } from '@/hooks/user/useRanklist';
 
 const Ranklist: React.FC = () => {
@@ -27,17 +27,14 @@ const Ranklist: React.FC = () => {
           </span>
         }
       >
-        <div className="p-4">
+        <div className="flex flex-1 flex-col p-4">
             {loading ? (
-              <div className="py-20 text-center">
+              <div className="flex flex-1 flex-col items-center justify-center py-20 text-center">
                 <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-blue-500"></div>
                 <p style={{ color: 'var(--gemini-text-secondary)' }}>榜单加载中...</p>
               </div>
             ) : users.length === 0 ? (
-              <div className="py-20 text-center">
-                <Trophy className="mx-auto mb-4 h-10 w-10" style={{ color: 'var(--gemini-text-disabled)' }} />
-                <p style={{ color: 'var(--gemini-text-secondary)' }}>暂无排行榜数据</p>
-              </div>
+              <EmptyState icon={<Trophy className="h-12 w-12" />} title="暂无排行榜数据" />
             ) : (
               <>
                 {/* 图表区域 */}
@@ -135,12 +132,6 @@ const Ranklist: React.FC = () => {
                       ))}
                     </tbody>
                   </table>
-
-                  {users.length === 0 && (
-                    <div className="py-8 text-center" style={{ color: 'var(--gemini-text-secondary)' }}>
-                      暂无筛选结果
-                    </div>
-                  )}
                 </div>
 
                 {/* 分页区域 */}
@@ -152,7 +143,7 @@ const Ranklist: React.FC = () => {
                   showSizeChanger
                   pageSizeOptions={['10', '30', '50', '100', '200']}
                   align="end"
-                  className="mt-4"
+                  className="mt-auto pt-4"
                 />
               </>
             )}

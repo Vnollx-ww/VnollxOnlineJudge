@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * 比赛统计结算任务：把 submission 表的最终结果结算到 competition_problem / competition_user。
  *
- * <p>覆盖进行中的比赛以及结束后 2 小时内的比赛，因此应用短暂重启后仍能在窗口内补结算。
+ * <p>覆盖进行中的比赛以及结束后 24 小时内的比赛，因此应用短暂重启或评测积压后仍能在窗口内补结算。
  * 结算完全从 submission 表重算，不依赖 Redis，Redis 丢失不会再造成数据归零。</p>
  */
 @Component

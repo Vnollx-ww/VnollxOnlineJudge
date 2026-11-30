@@ -12,6 +12,7 @@ import com.example.vnollxonlinejudge.model.entity.CompetitionTeam;
 import com.example.vnollxonlinejudge.model.entity.Problem;
 import com.example.vnollxonlinejudge.model.entity.Submission;
 import com.example.vnollxonlinejudge.model.result.RunResult;
+import com.example.vnollxonlinejudge.model.vo.competition.CompetitionVo;
 import com.example.vnollxonlinejudge.model.vo.judge.JudgeResultVO;
 import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.service.CompetitionAccessService;
@@ -84,11 +85,13 @@ public class JudgeServiceImpl implements JudgeService {
             throw new BusinessException("题目参数不合法");
         }
         String createTime = DateTimeUtils.nowString();
+        CompetitionVo competition = null;
         if (competitionId > 0) {
             competitionAccessService.requireAccess(competitionId, userId);
             if (!competitionProblemService.exists(competitionId, problemId)) {
                 throw new BusinessException("题目不属于该比赛");
             }
+            competition = competitionService.getCompetitionById(competitionId);
             competitionService.judgeIsOpenById(createTime, competitionId);
             if (competitionUserService.hasFinishedCompetition(competitionId, userId)) {
                 throw new BusinessException("你已确认结束本场比赛，无法再次提交");
@@ -106,7 +109,31 @@ public class JudgeServiceImpl implements JudgeService {
         }
         Long timeLimit = problem.getTimeLimit() != null ? problem.getTimeLimit().longValue() : 1000L;
         Long memoryLimit = problem.getMemoryLimit() != null ? problem.getMemoryLimit().longValue() : 256L;
-        Long teamId = resolveTeamId(competitionId, userId);
+        Long teamId = resolveTeamId(competitionId, userId, competition);
+        if (competition != null && "OI".equalsIgnoreCase(competition.getRule())) {
+            Submission oiSubmission = Submission.builder()
+                    .code(req.getCode())
+                    .language(submissionService.normalizeLanguage(req.getOption()))
+                    .problemName(problem.getTitle())
+                    .problemId(problemId)
+                    .competitionId(competitionId)
+                    .userId(userId)
+                    .teamId(teamId)
+                    .createTime(createTime)
+                    .userName(user.getName())
+                    .status("已保存")
+                    .time(0L)
+                    .memory(0L)
+                    .snowflakeId(gen.nextId())
+                    .build();
+            submissionService.saveOiSubmission(oiSubmission);
+            competitionUserService.createRecord(competitionId, userId, user.getName());
+            JudgeResultVO saved = new JudgeResultVO();
+            saved.setSnowflakeId(oiSubmission.getSnowflakeId());
+            saved.setStatus("已保存");
+            saved.setDescription("代码已保存，比赛结束后统一评测");
+            return saved;
+        }
         Long snowflakeId = gen.nextId();
         JudgeInfo judgeInfo=JudgeInfo.builder()
                 .code(req.getCode())
@@ -187,11 +214,11 @@ public class JudgeServiceImpl implements JudgeService {
         }
     }
 
-    private Long resolveTeamId(Long competitionId, Long userId) {
-        if (competitionId == null || competitionId <= 0) {
+    private Long resolveTeamId(Long competitionId, Long userId, CompetitionVo competition) {
+        if (competitionId == null || competitionId <= 0 || competition == null) {
             return null;
         }
-        if (!"TEAM".equalsIgnoreCase(competitionService.getCompetitionById(competitionId).getParticipantType())) {
+        if (!"TEAM".equalsIgnoreCase(competition.getParticipantType())) {
             return null;
         }
         CompetitionTeam team = competitionTeamService.getTeamByMember(competitionId, userId);

@@ -7,6 +7,7 @@ import com.example.vnollxonlinejudge.mapper.CompetitionTeamMemberMapper;
 import com.example.vnollxonlinejudge.mapper.ProblemMapper;
 import com.example.vnollxonlinejudge.mapper.SubmissionMapper;
 import com.example.vnollxonlinejudge.model.entity.Competition;
+import com.example.vnollxonlinejudge.model.vo.competition.CompetitionRanklistVo;
 import com.example.vnollxonlinejudge.service.serviceImpl.CompetitionServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -50,7 +53,7 @@ class CompetitionServiceImplTest {
     @Test
     void createRequiresPasswordWhenProtectionEnabled() {
         assertThatThrownBy(() -> service.createCompetition(
-                "t", "d", "2026-01-01 00:00:00", "2026-01-02 00:00:00", "", true, "INDIVIDUAL"))
+                "t", "d", "2026-01-01 00:00:00", "2026-01-02 00:00:00", "", true, "INDIVIDUAL", "ACM"))
                 .isInstanceOf(BusinessException.class);
     }
 
@@ -59,7 +62,7 @@ class CompetitionServiceImplTest {
         when(competitionMapper.insert(any(Competition.class))).thenReturn(1);
 
         service.createCompetition("t", "d", "2026-01-01 00:00:00", "2026-01-02 00:00:00",
-                "secret", true, "TEAM");
+                "secret", true, "TEAM", "ACM");
 
         ArgumentCaptor<Competition> captor = ArgumentCaptor.forClass(Competition.class);
         verify(competitionMapper).insert(captor.capture());
@@ -73,7 +76,7 @@ class CompetitionServiceImplTest {
         when(competitionMapper.insert(any(Competition.class))).thenReturn(1);
 
         service.createCompetition("t", "d", "2026-01-01 00:00:00", "2026-01-02 00:00:00",
-                "secret", false, null);
+                "secret", false, null, "ACM");
 
         ArgumentCaptor<Competition> captor = ArgumentCaptor.forClass(Competition.class);
         verify(competitionMapper).insert(captor.capture());
@@ -88,7 +91,7 @@ class CompetitionServiceImplTest {
         when(competitionMapper.updateById(any(Competition.class))).thenReturn(1);
 
         service.updateCompetition(1L, "t2", "d2", "2026-01-01 00:00:00",
-                "2026-01-02 00:00:00", "", true, "INDIVIDUAL");
+                "2026-01-02 00:00:00", "", true, "INDIVIDUAL", "ACM");
 
         assertThat(existing.getPassword()).isEqualTo("old");
         verify(competitionMapper).updateById(existing);
@@ -99,8 +102,72 @@ class CompetitionServiceImplTest {
         when(competitionMapper.selectById(1L)).thenReturn(competition(null));
 
         assertThatThrownBy(() -> service.updateCompetition(1L, "t2", "d2",
-                "2026-01-01 00:00:00", "2026-01-02 00:00:00", "", true, "INDIVIDUAL"))
+                "2026-01-01 00:00:00", "2026-01-02 00:00:00", "", true, "INDIVIDUAL", "ACM"))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void oiRanklistUsesTestPointRatioWithoutPenalty() {
+        Competition oi = Competition.builder()
+                .id(1L)
+                .title("OI")
+                .beginTime("2026-01-01 00:00:00")
+                .endTime("2026-01-02 00:00:00")
+                .participantType("INDIVIDUAL")
+                .rule("OI")
+                .build();
+        when(competitionMapper.selectById(1L)).thenReturn(oi);
+        when(competitionProblemService.getProblemList(1L)).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.CompetitionProblem.builder()
+                        .competitionId(1L).problemId(10L).problemOrder(1).build()));
+        when(problemMapper.selectList(any())).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.Problem.builder().id(10L).title("P").build()));
+        when(competitionUserService.getUserList(1L)).thenReturn(List.of());
+        when(submissionMapper.selectList(any())).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.Submission.builder()
+                        .competitionId(1L).problemId(10L).userId(7L).userName("Alice")
+                        .status("答案错误").passCount(2).testCount(4)
+                        .createTime("2026-01-01 01:00:00").snowflakeId(1L).build()));
+        when(userService.getUsersByIds(any())).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.User.builder().id(7L).name("Alice").build()));
+
+        CompetitionRanklistVo ranklist = service.getRanklist(1L);
+
+        assertThat(ranklist.getUsers()).hasSize(1);
+        assertThat(ranklist.getUsers().get(0).getPassCount()).isEqualTo(50);
+        assertThat(ranklist.getUsers().get(0).getPenaltyTime()).isZero();
+        assertThat(ranklist.getUsers().get(0).getProblems().get(0).getScore()).isEqualTo(50);
+        assertThat(ranklist.getUsers().get(0).getProblems().get(0).getMaxScore()).isEqualTo(100);
+    }
+
+    @Test
+    void oiRanklistHidesSavedCodeBeforeSettlement() {
+        Competition oi = Competition.builder()
+                .id(1L)
+                .title("OI")
+                .beginTime("2026-01-01 00:00:00")
+                .endTime("2026-01-02 00:00:00")
+                .participantType("INDIVIDUAL")
+                .rule("OI")
+                .build();
+        when(competitionMapper.selectById(1L)).thenReturn(oi);
+        when(competitionProblemService.getProblemList(1L)).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.CompetitionProblem.builder()
+                        .competitionId(1L).problemId(10L).problemOrder(1).build()));
+        when(problemMapper.selectList(any())).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.Problem.builder().id(10L).title("P").build()));
+        when(competitionUserService.getUserList(1L)).thenReturn(List.of());
+        when(submissionMapper.selectList(any())).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.Submission.builder()
+                        .competitionId(1L).problemId(10L).userId(7L).userName("Alice")
+                        .status("已保存")
+                        .createTime("2026-01-01 01:00:00").snowflakeId(1L).build()));
+
+        CompetitionRanklistVo ranklist = service.getRanklist(1L);
+
+        assertThat(ranklist.getUsers()).isEmpty();
+        assertThat(ranklist.getProblems().get(0).getSubmitCount()).isZero();
+        assertThat(ranklist.getProblems().get(0).getPassCount()).isZero();
     }
 
     @Test
@@ -110,7 +177,7 @@ class CompetitionServiceImplTest {
         when(competitionMapper.updateById(any(Competition.class))).thenReturn(1);
 
         service.updateCompetition(1L, "t2", "d2", "2026-01-01 00:00:00",
-                "2026-01-02 00:00:00", "ignored", false, "INDIVIDUAL");
+                "2026-01-02 00:00:00", "ignored", false, "INDIVIDUAL", "ACM");
 
         assertThat(existing.getPassword()).isNull();
         assertThat(existing.getNeedPassword()).isFalse();

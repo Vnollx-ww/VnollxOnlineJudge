@@ -114,6 +114,10 @@ export type { TagMultiSelectProps, TagOption } from './common/tag-multi-select';
 export { default as PageSurface } from './common/page-surface';
 export type { PageSurfaceProps } from './common/page-surface';
 
+// Empty State (统一的页面/列表空状态)
+export { default as EmptyState } from './common/empty-state';
+export type { EmptyStateProps } from './common/empty-state';
+
 // Submission Code Block (SyntaxHighlighter + 复制按钮)
 export { default as SubmissionCodeBlock } from './editor/submission-code-block';
 export type { SubmissionCodeBlockProps } from './editor/submission-code-block';

@@ -13,6 +13,8 @@ public class CompetitionVo {
     private String endTime;
     private Boolean needPassword;
     private String participantType;
+    private String rule;
+    private Boolean isSettled;
     public CompetitionVo(){}
     public CompetitionVo(Competition competition){
         this.id=competition.getId();
@@ -23,5 +25,7 @@ public class CompetitionVo {
         this.number=competition.getNumber();
         this.needPassword=competition.getNeedPassword();
         this.participantType=competition.getParticipantType();
+        this.rule=competition.getRule();
+        this.isSettled=competition.getIsSettled();
     }
 }

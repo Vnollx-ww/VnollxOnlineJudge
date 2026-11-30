@@ -33,10 +33,13 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
     private static final Logger logger = LoggerFactory.getLogger(CompetitionService.class);
 
     private static final String STATUS_ACCEPTED = "答案正确";
+    private static final String STATUS_SAVED = "已保存";
     private static final String STATUS_PENDING = "等待评测";
     private static final String STATUS_JUDGING = "评测中";
     private static final String STATUS_JUDGE_ERROR = "判题错误";
     private static final int SETTLE_BATCH_SIZE = 500;
+    /** OI 每题按通过测试点比例折算为百分制。 */
+    private static final int OI_PROBLEM_MAX_SCORE = 100;
 
     private final CompetitionUserService competitionUserService;
     private final CompetitionProblemService competitionProblemService;
@@ -84,7 +87,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
     }
 
     @Override
-    public CompetitionVo createCompetition(String title, String description, String beginTime, String endTime, String password, Boolean needPassword, String participantType) {
+    public CompetitionVo createCompetition(String title, String description, String beginTime, String endTime, String password, Boolean needPassword, String participantType, String rule) {
         boolean need = Boolean.TRUE.equals(needPassword);
         if (need && (password == null || password.isBlank())) {
             throw new BusinessException("开启密码保护时必须设置比赛密码");
@@ -97,13 +100,15 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         competition.setPassword(need ? password : null);
         competition.setNeedPassword(need);
         competition.setParticipantType(normalizeParticipantType(participantType));
+        competition.setRule(normalizeRule(rule));
+        competition.setIsSettled(false);
 
         this.save(competition);
         return new CompetitionVo(competition);
     }
 
     @Override
-    public CompetitionVo updateCompetition(Long id, String title, String description, String beginTime, String endTime, String password, Boolean needPassword, String participantType) {
+    public CompetitionVo updateCompetition(Long id, String title, String description, String beginTime, String endTime, String password, Boolean needPassword, String participantType, String rule) {
         Competition competition=this.getById(id);
         if (competition==null){
             throw new BusinessException("比赛不存在或已被删除");
@@ -125,12 +130,28 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         competition.setEndTime(endTime);
         competition.setNeedPassword(need);
         competition.setParticipantType(normalizeParticipantType(participantType));
+        String normalizedRule = normalizeRule(rule);
+        String oldRule = normalizeRule(competition.getRule());
+        if (!normalizedRule.equals(oldRule)
+                && submissionMapper.selectCount(new QueryWrapper<Submission>()
+                        .eq("competition_id", id)) > 0) {
+            throw new BusinessException("比赛已有提交，不能修改赛制");
+        }
+        competition.setRule(normalizedRule);
+        // OI 比赛编辑后重新交给结算任务检查，避免延长结束时间后新保存的代码不再被投递
+        if (!normalizedRule.equals(oldRule) || "OI".equals(normalizedRule)) {
+            competition.setIsSettled(false);
+        }
         this.updateById(competition);
         return new CompetitionVo(competition);
     }
 
     private String normalizeParticipantType(String participantType) {
         return "TEAM".equalsIgnoreCase(participantType) ? "TEAM" : "INDIVIDUAL";
+    }
+
+    private String normalizeRule(String rule) {
+        return "OI".equalsIgnoreCase(rule) ? "OI" : "ACM";
     }
 
     @Override
@@ -275,6 +296,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             throw new BusinessException("比赛不存在");
         }
         boolean teamCompetition = "TEAM".equalsIgnoreCase(competition.getParticipantType());
+        boolean oiCompetition = "OI".equalsIgnoreCase(competition.getRule());
 
         List<CompetitionRanklistVo.ProblemRankVo> problemRanks = loadProblemRanks(competitionId);
         Map<Long, Integer> problemOrderMap = new HashMap<>();
@@ -285,7 +307,8 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         // 榜单/题目统计全部从 submission 表派生；只取需要展示的列，避免加载代码和错误详情
         QueryWrapper<Submission> submissionWrapper = new QueryWrapper<>();
         submissionWrapper.eq("competition_id", competitionId)
-                .select("id", "competition_id", "problem_id", "user_id", "team_id", "user_name", "status", "create_time", "snowflake_id")
+                .select("id", "competition_id", "problem_id", "user_id", "team_id", "user_name", "status",
+                        "create_time", "snowflake_id", "pass_count", "test_count")
                 .orderByAsc("create_time").orderByAsc("snowflake_id").orderByAsc("id");
         List<Submission> submissions = submissionMapper.selectList(submissionWrapper);
 
@@ -304,7 +327,8 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
                 continue;
             }
             submitCounts.merge(problemId, 1, Integer::sum);
-            if (STATUS_ACCEPTED.equals(submission.getStatus())) {
+            if (STATUS_ACCEPTED.equals(submission.getStatus())
+                    || (oiCompetition && isFullOiScore(submission))) {
                 Object participant = teamCompetition ? submission.getTeamId() : submission.getUserId();
                 passParticipants.computeIfAbsent(problemId, k -> new HashSet<>()).add(participant);
             }
@@ -353,6 +377,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             Set<Long> missingUids = new HashSet<>();
             for (Submission submission : submissions) {
                 if (submission.getUserId() != null
+                        && isJudgedStatus(submission.getStatus())
                         && !userMap.containsKey(userRankKey(submission.getUserId()))) {
                     missingUids.add(submission.getUserId());
                 }
@@ -399,6 +424,14 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             }
 
             CompetitionRanklistVo.ProblemResultVo resultVo = userRankVo.getProblems().get(problemOrderMap.get(problemId));
+            if (oiCompetition) {
+                // OI：同一题只保留最后保存的一条，按通过测试点比例折算百分制
+                resultVo.setSubmitted(true);
+                resultVo.setScore(calculateOiScore(submission));
+                resultVo.setMaxScore(OI_PROBLEM_MAX_SCORE);
+                resultVo.setSolved(isFullOiScore(submission));
+                continue;
+            }
             if (Boolean.TRUE.equals(resultVo.getSolved())) {
                 continue;
             }
@@ -426,6 +459,10 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             int passCount = 0;
             int penaltyTime = 0;
             for (CompetitionRanklistVo.ProblemResultVo resultVo : userRankVo.getProblems()) {
+                if (oiCompetition) {
+                    passCount += resultVo.getScore() == null ? 0 : resultVo.getScore();
+                    continue;
+                }
                 if (Boolean.TRUE.equals(resultVo.getSolved())) {
                     passCount++;
                     penaltyTime += (resultVo.getSolveMinutes() == null ? 0 : resultVo.getSolveMinutes())
@@ -595,6 +632,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
 
     private boolean isJudgedStatus(String status) {
         return status != null
+                && !STATUS_SAVED.equals(status)
                 && !STATUS_PENDING.equals(status)
                 && !STATUS_JUDGING.equals(status)
                 && !STATUS_JUDGE_ERROR.equals(status);
@@ -602,6 +640,20 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
 
     private boolean isFinishedWrongSubmission(String status) {
         return isJudgedStatus(status) && !STATUS_ACCEPTED.equals(status);
+    }
+
+    private boolean isFullOiScore(Submission submission) {
+        return submission.getTestCount() != null && submission.getTestCount() > 0
+                && submission.getPassCount() != null
+                && submission.getPassCount() >= submission.getTestCount();
+    }
+
+    private int calculateOiScore(Submission submission) {
+        if (submission.getTestCount() == null || submission.getTestCount() <= 0) {
+            return 0;
+        }
+        int pass = submission.getPassCount() == null ? 0 : submission.getPassCount();
+        return (int) Math.round(Math.min(pass, submission.getTestCount()) * 100.0 / submission.getTestCount());
     }
 
     private int calculateSolveMinutes(String beginTime, String submitTime) {

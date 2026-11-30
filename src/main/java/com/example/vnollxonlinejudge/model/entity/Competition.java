@@ -34,4 +34,8 @@ public class Competition {
     private String password;
     @Column(name = "participant_type")
     private String participantType;
+    @Column(name = "rule")
+    private String rule;
+    @Column(name = "is_settled")
+    private Boolean isSettled;
 }

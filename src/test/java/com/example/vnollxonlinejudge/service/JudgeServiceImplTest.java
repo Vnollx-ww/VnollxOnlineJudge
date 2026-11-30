@@ -108,6 +108,31 @@ class JudgeServiceImplTest {
     }
 
     @Test
+    void oiCompetitionOnlySavesCodeWithoutQueueingJudge() {
+        CompetitionVo competition = individualCompetition();
+        competition.setRule("OI");
+        when(competitionService.getCompetitionById(3L)).thenReturn(competition);
+        when(competitionProblemService.exists(3L, 10L)).thenReturn(true);
+        when(competitionUserService.hasFinishedCompetition(3L, 7L)).thenReturn(false);
+        when(problemService.getProblemLimits(10L)).thenReturn(problem(10L, "P", 1000, 128));
+        when(userService.getUserEntityById(7L)).thenReturn(User.builder().id(7L).name("Alice").build());
+        when(submissionService.normalizeLanguage("cpp")).thenReturn("C++");
+
+        JudgeResultVO result = service.judgeSubmission(submit("10", "3"), 7L);
+
+        assertThat(result.getStatus()).isEqualTo("已保存");
+        assertThat(result.getSnowflakeId()).isNotNull();
+        ArgumentCaptor<Submission> captor = ArgumentCaptor.forClass(Submission.class);
+        verify(submissionService).saveOiSubmission(captor.capture());
+        assertThat(captor.getValue().getStatus()).isEqualTo("已保存");
+        assertThat(captor.getValue().getLanguage()).isEqualTo("C++");
+        assertThat(captor.getValue().getUserId()).isEqualTo(7L);
+        verify(competitionUserService).createRecord(3L, 7L, "Alice");
+        verify(judgeProducer, never()).sendJudge(anyInt(), any(JudgeInfo.class));
+        verify(submissionService, never()).addSubmission(any());
+    }
+
+    @Test
     void submitCompetitionEnforcesOpenWindowAndFinishStatus() {
         when(competitionProblemService.exists(3L, 10L)).thenReturn(true);
         when(competitionService.getCompetitionById(3L)).thenReturn(individualCompetition());

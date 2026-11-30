@@ -26,6 +26,7 @@ export interface Competition {
   endTime: string;
   needPassword?: boolean;
   password?: string;
+  rule?: 'ACM' | 'OI' | string;
 }
 
 export interface Problem {
@@ -164,6 +165,11 @@ export const useCompetitionProblemDetail = () => {
 
   const userInfo = getUserInfo();
   const mySubmissionsPageSize = MY_SUBMISSIONS_PAGE_SIZE;
+
+  const isOiCompetition = competition?.rule === 'OI';
+  const oiSavedCodeRef = useRef<string | null>(null);
+  const oiSavedLanguageRef = useRef<string | null>(null);
+  const oiSavedKeyRef = useRef<string | null>(null);
 
   const codeStorageKey = useMemo(() => {
     const problemId = problem?.id ?? id;
@@ -462,12 +468,59 @@ export const useCompetitionProblemDetail = () => {
   }, [problem?.id, isCompetitionOpen]);
 
   useEffect(() => {
+    if (!isOiCompetition || !competitionId || !problem?.id) return;
+    const savedKey = `${competitionId}:${problem.id}`;
+    if (oiSavedKeyRef.current === savedKey) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await submissionApi.getOiCode<{ code?: string; language?: string }>(
+          competitionId,
+          problem.id,
+        );
+        if (cancelled || data.code !== 200) return;
+        const savedCode = data.data?.code || '';
+        if (!savedCode.trim()) return;
+        const languageMap: Record<string, string> = {
+          'C++': 'cpp',
+          Java: 'java',
+          Python: 'python',
+          Golang: 'go',
+          JavaScript: 'javascript',
+        };
+        const displayLanguage = data.data?.language || '';
+        const mappedLanguage = languageMap[displayLanguage] || displayLanguage;
+        oiSavedKeyRef.current = savedKey;
+        oiSavedCodeRef.current = savedCode;
+        oiSavedLanguageRef.current = mappedLanguage || null;
+        if (mappedLanguage) setLanguage(mappedLanguage);
+        setCode(savedCode);
+      } catch {
+        // 没有已保存代码时由本地模板兜底
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOiCompetition, competitionId, problem?.id]);
+
+  useEffect(() => {
     if (!language) return;
     if (codeStorageKey && loadedCodeStorageKeyRef.current === codeStorageKey) return;
     const template = submitLanguageOptions.find((item) => item.value === language)?.template || getLanguageTemplate(language);
     if (!codeStorageKey) {
       loadedCodeStorageKeyRef.current = null;
       setCode(template);
+      return;
+    }
+    const savedKey = competitionId && problem?.id ? `${competitionId}:${problem.id}` : null;
+    if (isOiCompetition
+        && savedKey
+        && oiSavedKeyRef.current === savedKey
+        && oiSavedLanguageRef.current === language
+        && oiSavedCodeRef.current) {
+      setCode(oiSavedCodeRef.current);
+      loadedCodeStorageKeyRef.current = codeStorageKey;
       return;
     }
     try {
@@ -477,7 +530,7 @@ export const useCompetitionProblemDetail = () => {
       setCode(template);
     }
     loadedCodeStorageKeyRef.current = codeStorageKey;
-  }, [language, codeStorageKey, submitLanguageOptions]);
+  }, [language, codeStorageKey, submitLanguageOptions, isOiCompetition, competitionId, problem?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -633,7 +686,14 @@ export const useCompetitionProblemDetail = () => {
     if (isUserCompetitionEnded) { toast.error(USER_COMPETITION_ENDED_MESSAGE); return; }
     if (!code.trim()) { toast('请先输入代码', { icon: '⚠️' }); return; }
     setCodeLoading((prev) => ({ ...prev, submit: true }));
-    setRunResult({ variant: 'info', source: 'submit', headline: '等待评测', description: '等待评测：正在保存提交并加入评测队列…' });
+    setRunResult({
+      variant: 'info',
+      source: 'submit',
+      headline: isOiCompetition ? '保存中' : '等待评测',
+      description: isOiCompetition
+        ? '正在保存代码，比赛结束后将统一评测…'
+        : '等待评测：正在保存提交并加入评测队列…',
+    });
     try {
       const payload = {
         code,
@@ -788,6 +848,7 @@ export const useCompetitionProblemDetail = () => {
     isCompetitionOpen,
     isCompetitionEnd,
     isUserCompetitionEnded,
+    isOiCompetition,
     submitDisabledReason,
     competitionStatusLoaded,
     finishCompetitionLoading,

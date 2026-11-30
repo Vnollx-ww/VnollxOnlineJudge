@@ -53,7 +53,7 @@ public class AdminCompetitionController {
     @PostMapping("/create")
     @RequirePermission(PermissionCode.COMPETITION_CREATE)
     public Result<CompetitionVo> createCompetition(@RequestBody AdminSaveCompetitionDTO req){
-        CompetitionVo competition = competitionService.createCompetition(req.getTitle(),req.getDescription(), req.getBeginTime(), req.getEndTime(), req.getPassword(), req.getNeedPassword(), req.getParticipantType());
+        CompetitionVo competition = competitionService.createCompetition(req.getTitle(),req.getDescription(), req.getBeginTime(), req.getEndTime(), req.getPassword(), req.getNeedPassword(), req.getParticipantType(), req.getRule());
         return Result.Success(competition, "创建比赛成功！！！");
     }
     @GetMapping("/list")
@@ -79,7 +79,7 @@ public class AdminCompetitionController {
     @PutMapping("/update")
     @RequirePermission(PermissionCode.COMPETITION_UPDATE)
     public Result<CompetitionVo> updateCompetition(@RequestBody AdminSaveCompetitionDTO req){
-        CompetitionVo competition = competitionService.updateCompetition(req.getId(),req.getTitle(),req.getDescription(),req.getBeginTime(),req.getEndTime(),req.getPassword(),req.getNeedPassword(), req.getParticipantType());
+        CompetitionVo competition = competitionService.updateCompetition(req.getId(),req.getTitle(),req.getDescription(),req.getBeginTime(),req.getEndTime(),req.getPassword(),req.getNeedPassword(), req.getParticipantType(), req.getRule());
         return Result.Success(competition, "修改比赛信息成功");
     }
     @PostMapping("/add/problem")

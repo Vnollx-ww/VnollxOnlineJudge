@@ -2,6 +2,7 @@ package com.example.vnollxonlinejudge.controller;
 
 import com.example.vnollxonlinejudge.model.query.SubmissionQuery;
 import com.example.vnollxonlinejudge.model.vo.submission.SubmissionVo;
+import com.example.vnollxonlinejudge.service.CompetitionAccessService;
 import com.example.vnollxonlinejudge.service.SubmissionService;
 import com.example.vnollxonlinejudge.utils.UserContextHolder;
 import org.junit.jupiter.api.AfterEach;
@@ -21,11 +22,12 @@ import static org.mockito.Mockito.when;
 class SubmissionControllerTest {
 
     @Mock private SubmissionService submissionService;
+    @Mock private CompetitionAccessService competitionAccessService;
     private SubmissionController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new SubmissionController(submissionService);
+        controller = new SubmissionController(submissionService, competitionAccessService);
         UserContextHolder.setCurrentUserId(7L);
     }
 

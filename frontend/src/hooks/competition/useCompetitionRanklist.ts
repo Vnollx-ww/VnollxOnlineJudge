@@ -12,6 +12,7 @@ export interface Competition {
   beginTime: string;
   endTime: string;
   needPassword: boolean;
+  rule?: 'ACM' | 'OI' | string;
 }
 
 export interface TeamMember {
@@ -35,6 +36,9 @@ export interface ProblemResult {
   wrongCount: number;
   solveMinutes?: number;
   solveTime?: string;
+  score?: number;
+  maxScore?: number;
+  submitted?: boolean;
 }
 
 export interface SubmissionRank {
@@ -82,7 +86,10 @@ const isProblemResultSame = (a?: ProblemResult, b?: ProblemResult) => {
     a.firstSolve === b.firstSolve &&
     (a.wrongCount || 0) === (b.wrongCount || 0) &&
     (a.solveMinutes || 0) === (b.solveMinutes || 0) &&
-    a.solveTime === b.solveTime
+    a.solveTime === b.solveTime &&
+    (a.score || 0) === (b.score || 0) &&
+    (a.maxScore || 0) === (b.maxScore || 0) &&
+    Boolean(a.submitted) === Boolean(b.submitted)
   );
 };
 
@@ -161,6 +168,7 @@ export const useCompetitionRanklist = () => {
           beginTime: c.beginTime,
           endTime: c.endTime,
           needPassword: Boolean(c.needPassword),
+          rule: c.rule,
         });
       } else {
         toast.error(data.msg || '比赛不存在');
@@ -291,7 +299,8 @@ export const useCompetitionRanklist = () => {
     [problems],
   );
 
-  const fixedColumnsWidth = 515;
+  const isOiCompetition = competition?.rule === 'OI';
+  const fixedColumnsWidth = isOiCompetition ? 435 : 515;
   const problemColumnWidth = 90;
   const problemColumnsWidth = problemHeaders.length * problemColumnWidth;
   const ranklistTableWidth = fixedColumnsWidth + problemColumnsWidth;
@@ -357,6 +366,7 @@ export const useCompetitionRanklist = () => {
     handleVerifyPassword,
     problemHeaders,
     ranklistTableWidth,
+    isOiCompetition,
     handleToggleRow,
     returnTo,
     cancelPasswordModal: () => navigate(-1),

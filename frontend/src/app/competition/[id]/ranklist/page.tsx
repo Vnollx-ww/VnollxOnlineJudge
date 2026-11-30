@@ -221,8 +221,16 @@ const formatBoardTime = (seconds: number) => {
   return String(seconds);
 };
 
-const getProblemCellClassName = (result?: ProblemResult) => {
+const getProblemCellClassName = (result?: ProblemResult, isOi = false) => {
   const baseClassName = "relative h-[52px] whitespace-nowrap px-1.5 py-2 text-center font-['Digital-7',sans-serif] text-[20px] leading-none text-[#222]";
+  if (isOi) {
+    if (!result?.submitted) return `${baseClassName} bg-white`;
+    const score = result.score || 0;
+    const maxScore = result.maxScore || 0;
+    if (maxScore > 0 && score >= maxScore) return `${baseClassName} bg-[#98e6b1]`;
+    if (score > 0) return `${baseClassName} bg-[#ffe5a3]`;
+    return `${baseClassName} bg-[#f7b2b2]`;
+  }
   if (!result) return `${baseClassName} bg-white`;
   if (result.solved) {
     return `${baseClassName} ${result.firstSolve ? 'bg-[#98e6b1]' : (result.wrongCount || 0) > 0 ? 'bg-[#c7efd3]' : 'bg-[#e4f8e9]'}`;
@@ -233,8 +241,23 @@ const getProblemCellClassName = (result?: ProblemResult) => {
   return `${baseClassName} bg-white`;
 };
 
-const renderProblemCell = (result?: ProblemResult) => {
+const renderProblemCell = (result?: ProblemResult, isOi = false) => {
   if (!result) return <span className="flex h-full items-center justify-center"><span className="block h-1.5 w-1.5 rounded-full bg-[#ccc]" /></span>;
+  if (isOi) {
+    if (!result.submitted) {
+      return <span className="flex h-full items-center justify-center"><span className="block h-1.5 w-1.5 rounded-full bg-[#ccc]" /></span>;
+    }
+    const score = result.score || 0;
+    const maxScore = result.maxScore || 0;
+    const full = maxScore > 0 && score >= maxScore;
+    const stateLabel = full ? '通过' : score > 0 ? '部分得分' : '错误';
+    return (
+      <span className="flex h-full items-center justify-center gap-0.5" title={stateLabel}>
+        <span className={full ? 'text-[#15803d]' : score > 0 ? 'text-[#b45309]' : 'text-[#dc2626]'}>{score}</span>
+        {maxScore > 0 && <span className="self-start -mt-1 text-[12px] leading-none text-[#777]">/{maxScore}</span>}
+      </span>
+    );
+  }
   if (result.solved) {
     return (
       <span className="flex items-center justify-center gap-1.5">
@@ -274,6 +297,7 @@ interface RanklistRowProps {
   submissions: SubmissionRank[];
   submissionsLoading: boolean;
   onToggle: (user: User) => void;
+  isOi: boolean;
 }
 
 const RanklistRow = memo(function RanklistRow({
@@ -284,6 +308,7 @@ const RanklistRow = memo(function RanklistRow({
   submissions,
   submissionsLoading,
   onToggle,
+  isOi,
 }: RanklistRowProps) {
   const problemHeaderMap = useMemo(() => {
     const map = new Map<number, ProblemHeader>();
@@ -349,14 +374,16 @@ const RanklistRow = memo(function RanklistRow({
         <td className="sticky left-[355px] z-10 whitespace-nowrap bg-white px-1.5 py-3 text-center font-['Digital-7',sans-serif] text-[20px] leading-none text-[#222]">
           <span className="flex items-center justify-center">{user.passCount || 0}</span>
         </td>
-        <td className="sticky left-[435px] z-10 whitespace-nowrap bg-white px-1.5 py-3 text-center font-['Digital-7',sans-serif] text-[20px] leading-none text-[#222]">
-          <span className="flex items-center justify-center"><InlineLedNumber value={formatBoardTime(user.penaltyTime || 0)} /></span>
-        </td>
+        {!isOi && (
+          <td className="sticky left-[435px] z-10 whitespace-nowrap bg-white px-1.5 py-3 text-center font-['Digital-7',sans-serif] text-[20px] leading-none text-[#222]">
+            <span className="flex items-center justify-center"><InlineLedNumber value={formatBoardTime(user.penaltyTime || 0)} /></span>
+          </td>
+        )}
         {problemHeaders.map((problem, problemIndex) => {
           const result = user.problems?.[problemIndex];
           return (
-            <td key={problem.id} className={getProblemCellClassName(result)}>
-              {renderProblemCell(result)}
+            <td key={problem.id} className={getProblemCellClassName(result, isOi)}>
+              {renderProblemCell(result, isOi)}
             </td>
           );
         })}
@@ -365,8 +392,8 @@ const RanklistRow = memo(function RanklistRow({
       {/* 彻底剥离所有动画状态，基于 expanded 属性直接渲染内容 */}
       {expanded ? (
         <tr>
-          <td colSpan={4} className="sticky left-0 z-10 bg-[#f3f4f8] p-0" id={`detail-${user.id}`}>
-            <div className="w-[515px] px-4 py-5" style={{ height: 430, contain: 'strict' }}>
+          <td colSpan={isOi ? 3 : 4} className="sticky left-0 z-10 bg-[#f3f4f8] p-0" id={`detail-${user.id}`}>
+            <div className="px-4 py-5" style={{ width: isOi ? 435 : 515, height: 430, contain: 'strict' }}>
               <div className="relative flex h-[390px] w-full flex-col rounded-xl bg-white p-5 text-gray-800 shadow-sm">
                 <div className="flex min-h-0 flex-1 gap-4">
                   <div className="flex w-24 shrink-0 flex-col justify-between">
@@ -487,6 +514,7 @@ const CompetitionRanklist: React.FC = () => {
     handleVerifyPassword,
     problemHeaders,
     ranklistTableWidth,
+    isOiCompetition,
     handleToggleRow,
     returnTo,
     cancelPasswordModal,
@@ -555,8 +583,10 @@ const CompetitionRanklist: React.FC = () => {
                     <tr>
                       <th className="sticky left-0 top-0 z-30 w-[55px] bg-white/70 backdrop-blur-md py-2.5 text-center text-[16px] font-normal text-black">排名</th>
                       <th className="sticky left-[55px] top-0 z-30 w-[300px] bg-white/70 backdrop-blur-md py-2.5 pl-5 text-left text-[16px] font-normal text-black">队伍</th>
-                      <th className="sticky left-[355px] top-0 z-30 w-20 bg-white/70 backdrop-blur-md py-2.5 text-center text-[16px] font-normal text-black">过题数</th>
-                      <th className="sticky left-[435px] top-0 z-30 w-20 bg-white/70 backdrop-blur-md py-2.5 text-center text-[16px] font-normal text-black">总用时</th>
+                      <th className="sticky left-[355px] top-0 z-30 w-20 bg-white/70 backdrop-blur-md py-2.5 text-center text-[16px] font-normal text-black">{isOiCompetition ? '总分' : '过题数'}</th>
+                      {!isOiCompetition && (
+                        <th className="sticky left-[435px] top-0 z-30 w-20 bg-white/70 backdrop-blur-md py-2.5 text-center text-[16px] font-normal text-black">总用时</th>
+                      )}
                       {problemHeaders.map((problem) => (
                         <th key={problem.id} className="group cursor-pointer sticky top-0 z-20 w-[90px] bg-white/70 backdrop-blur-md py-2.5 text-center text-[13px] font-normal text-[#777]">
                           <div className="flex items-center justify-center -space-x-1">
@@ -587,6 +617,7 @@ const CompetitionRanklist: React.FC = () => {
                           submissions={ranklistSubmissions[userKey] || EMPTY_SUBMISSIONS}
                           submissionsLoading={loadingSubmissionKeys.has(userKey)}
                           onToggle={handleToggleRow}
+                          isOi={Boolean(isOiCompetition)}
                         />
                       );
                     })}

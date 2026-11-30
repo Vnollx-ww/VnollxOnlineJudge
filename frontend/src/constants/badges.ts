@@ -45,6 +45,7 @@ export const JUDGE_STATUS_TONE: Record<string, BadgeTone> = {
   运行时错误: TONE_ERROR,
   运行错误: TONE_ERROR,
   编译错误: TONE_ERROR,
+  已保存: TONE_INFO,
   等待中: TONE_INFO,
   评测中: TONE_INFO,
 };

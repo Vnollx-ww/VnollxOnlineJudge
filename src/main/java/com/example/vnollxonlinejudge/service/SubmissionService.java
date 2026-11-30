@@ -14,6 +14,16 @@ public interface SubmissionService {
     SubmissionVo getSubmissionById(Long id, Long requesterUserId);
     void addSubmission(Submission submission);
     void processSubmission(JudgeInfo judgeInfo,String result);
+    /** 将前端语言值规范化为提交记录展示值。 */
+    String normalizeLanguage(String option);
+    /** OI：按比赛 + 题目 + 用户/队伍查唯一保存记录。 */
+    Submission findOiSubmission(Long competitionId, Long problemId, Long userId, Long teamId);
+    /** OI：覆盖保存同一用户/队伍同一题的代码。 */
+    void saveOiSubmission(Submission submission);
+    /** OI：查询当前用户（团队赛为所属队伍）已保存的代码。 */
+    Submission getOiSubmissionForUser(Long competitionId, Long problemId, Long userId);
+    /** OI 赛后评测结果：仅在满分通过时补 solve/tag，不做 ACM 实时统计。 */
+    void processOiSubmission(JudgeInfo judgeInfo, String result);
     void deleteSubmissionsByProblemId(Long problemId);
     List<SubmissionVo> getSubmissionList(SubmissionQuery submissionQuery, Long requesterUserId);
     Long getCount(SubmissionQuery submissionQuery, Long requesterUserId);

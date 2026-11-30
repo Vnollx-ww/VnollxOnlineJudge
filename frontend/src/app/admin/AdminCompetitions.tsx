@@ -358,6 +358,16 @@ const AdminCompetitions: React.FC = () => {
           <Field label="是否需要密码">
             <Switch checked={competitionForm.needPassword} onChange={(checked) => updateCompetitionForm('needPassword', checked)} />
           </Field>
+          <Field label="赛制">
+            <Select
+              value={competitionForm.rule}
+              onChange={(value) => updateCompetitionForm('rule', value)}
+              options={[
+                { label: 'ACM（过题数 / 罚时）', value: 'ACM' },
+                { label: 'OI（按测试点得分）', value: 'OI' },
+              ]}
+            />
+          </Field>
           <Field label="参赛模式">
             <Select
               value={competitionForm.participantType}

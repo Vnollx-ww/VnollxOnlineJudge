@@ -15,7 +15,7 @@ export type PageSurfaceProps = {
   extra?: ReactNode;
   /** 标题下方的副标题/描述。 */
   description?: ReactNode;
-  /** 是否填满视口高度（仅 `default` variant 默认开启）。 */
+  /** 是否填满视口高度（默认开启；传 `false` 关闭）。 */
   fullHeight?: boolean;
   /** 外壳布局变体。 */
   variant?: PageSurfaceVariant;
@@ -51,10 +51,13 @@ export default function PageSurface({
   children,
 }: PageSurfaceProps) {
   const isCard = variant === 'card';
-  const enableFullHeight = fullHeight ?? !isCard;
-  const containerClass = isCard
-    ? `flex flex-col rounded-3xl overflow-hidden ${className}`
-    : `flex flex-col rounded-3xl p-6 ${enableFullHeight ? 'min-h-[calc(100vh-3rem)]' : ''} ${className}`;
+  const enableFullHeight = fullHeight ?? true;
+  const containerClass = [
+    'flex flex-col rounded-3xl',
+    isCard ? 'overflow-hidden' : 'p-6',
+    enableFullHeight ? 'min-h-[calc(100vh-3rem)]' : '',
+    className,
+  ].filter(Boolean).join(' ');
 
   const hasHeader = Boolean(title || extra || description);
 
@@ -95,11 +98,7 @@ export default function PageSurface({
         </header>
       )}
       <div
-        className={
-          isCard
-            ? `flex flex-col ${bodyClassName}`
-            : `flex min-h-0 flex-1 flex-col ${bodyClassName}`
-        }
+        className={`flex min-h-0 flex-1 flex-col ${bodyClassName}`}
         style={bodyStyle}
       >
         {children}

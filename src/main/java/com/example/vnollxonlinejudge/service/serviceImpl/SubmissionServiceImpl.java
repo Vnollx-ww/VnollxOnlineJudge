@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.vnollxonlinejudge.convert.SubmissionConvert;
 import com.example.vnollxonlinejudge.model.base.PermissionCode;
 import com.example.vnollxonlinejudge.model.entity.CompetitionProblem;
+import com.example.vnollxonlinejudge.model.entity.CompetitionTeam;
 import com.example.vnollxonlinejudge.model.entity.JudgeInfo;
 import com.example.vnollxonlinejudge.model.entity.Problem;
 import com.example.vnollxonlinejudge.model.entity.Submission;
@@ -144,15 +145,7 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
 
     @Override
     public void addSubmission(Submission submission) {
-        String option=submission.getLanguage();
-        String language = option == null ? "C++" : switch (option) {
-            case "java" -> "Java";
-            case "python" -> "Python";
-            case "go" -> "Golang";
-            case "javascript" -> "JavaScript";
-            default -> "C++";
-        };
-        submission.setLanguage(language);
+        submission.setLanguage(normalizeLanguage(submission.getLanguage()));
         // 入库前给"等待评测"提交打上前方排队数快照：
         // 当前所有 status='等待评测' 的行数（不含本条，因为本条还没插入），
         // 即本条入队后将位于第 (count+1) 位，前方有 count 位。
@@ -161,6 +154,95 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
             submission.setQueueAhead((int) ahead);
         }
         this.save(submission);
+    }
+
+    @Override
+    public String normalizeLanguage(String option) {
+        if (option == null) {
+            return "C++";
+        }
+        return switch (option) {
+            case "java" -> "Java";
+            case "python" -> "Python";
+            case "go" -> "Golang";
+            case "javascript" -> "JavaScript";
+            default -> "C++";
+        };
+    }
+
+    @Override
+    public Submission findOiSubmission(Long competitionId, Long problemId, Long userId, Long teamId) {
+        if (competitionId == null || problemId == null) {
+            return null;
+        }
+        QueryWrapper<Submission> wrapper = new QueryWrapper<>();
+        wrapper.eq("competition_id", competitionId)
+                .eq("problem_id", problemId);
+        if (teamId != null) {
+            wrapper.eq("team_id", teamId);
+        } else {
+            wrapper.eq("user_id", userId);
+        }
+        wrapper.orderByDesc("snowflake_id").last("LIMIT 1");
+        return this.getOne(wrapper);
+    }
+
+    @Override
+    public void saveOiSubmission(Submission submission) {
+        Submission existing = findOiSubmission(submission.getCompetitionId(), submission.getProblemId(),
+                submission.getUserId(), submission.getTeamId());
+        if (existing == null) {
+            this.save(submission);
+            return;
+        }
+        submission.setId(existing.getId());
+        submission.setSnowflakeId(existing.getSnowflakeId());
+        LambdaUpdateWrapper<Submission> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(Submission::getId, existing.getId())
+                .set(Submission::getCode, submission.getCode())
+                .set(Submission::getLanguage, submission.getLanguage())
+                .set(Submission::getProblemName, submission.getProblemName())
+                .set(Submission::getUserName, submission.getUserName())
+                .set(Submission::getCreateTime, submission.getCreateTime())
+                .set(Submission::getStatus, submission.getStatus())
+                .set(Submission::getTime, 0L)
+                .set(Submission::getMemory, 0L)
+                .set(Submission::getErrorInfo, null)
+                .set(Submission::getPassCount, null)
+                .set(Submission::getTestCount, null)
+                .set(Submission::getQueueAhead, null);
+        this.update(wrapper);
+    }
+
+    @Override
+    public Submission getOiSubmissionForUser(Long competitionId, Long problemId, Long userId) {
+        if (competitionId == null || problemId == null || userId == null) {
+            return null;
+        }
+        Long teamId = null;
+        CompetitionVo competition = competitionService.getCompetitionById(competitionId);
+        if (competition != null && "TEAM".equalsIgnoreCase(competition.getParticipantType())) {
+            CompetitionTeam team = competitionTeamService.getTeamByMember(competitionId, userId);
+            teamId = team == null ? null : team.getId();
+        }
+        return findOiSubmission(competitionId, problemId, userId, teamId);
+    }
+
+    @Override
+    public void processOiSubmission(JudgeInfo judgeInfo, String result) {
+        if (!"答案正确".equals(result) || judgeInfo.getUserId() == null || judgeInfo.getProblemId() == null) {
+            return;
+        }
+        Problem titleRow = problemService.getProblemTitleRow(judgeInfo.getProblemId());
+        if (titleRow == null) {
+            return;
+        }
+        Long competitionId = judgeInfo.getCompetitionId() == null ? 0L : judgeInfo.getCompetitionId();
+        boolean firstSolve = userSolvedProblemService.insertSolveRecordIfAbsent(
+                judgeInfo.getUserId(), judgeInfo.getProblemId(), competitionId, titleRow.getTitle());
+        if (firstSolve) {
+            updateTagPassStatusSafely(judgeInfo.getUserId(), judgeInfo.getProblemId(), 1L);
+        }
     }
 
     @Override

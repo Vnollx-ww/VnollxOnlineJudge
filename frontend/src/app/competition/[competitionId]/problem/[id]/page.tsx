@@ -39,6 +39,7 @@ const CompetitionProblemDetail: React.FC = () => {
     isCompetitionOpen,
     isCompetitionEnd,
     isUserCompetitionEnded,
+    isOiCompetition,
     submitDisabledReason,
     competitionStatusLoaded,
     finishCompetitionLoading,
@@ -470,7 +471,9 @@ const CompetitionProblemDetail: React.FC = () => {
     <WorkbenchResult data={runResult} />
   ) : (
     <div className="text-sm" style={{ color: 'var(--gemini-text-disabled)' }}>
-      点击右上角「自测运行」或「保存并提交」后，结果将显示在此处。
+      {isOiCompetition
+        ? '点击右上角「保存」后，代码将在比赛结束后统一评测。'
+        : '点击右上角「自测运行」或「保存并提交」后，结果将显示在此处。'}
     </div>
   );
 
@@ -497,7 +500,11 @@ const CompetitionProblemDetail: React.FC = () => {
       style={{ padding: '0 18px', height: 34, fontSize: 14, fontWeight: 500 }}
       title={submitDisabledReason || undefined}
     >
-      {isCompetitionEnd || isUserCompetitionEnded ? (submitDisabledReason || '比赛已结束') : codeLoading.submit ? '提交中...' : '保存并提交'}
+      {isCompetitionEnd || isUserCompetitionEnded
+        ? (submitDisabledReason || '比赛已结束')
+        : codeLoading.submit
+          ? (isOiCompetition ? '保存中...' : '提交中...')
+          : (isOiCompetition ? '保存' : '保存并提交')}
     </Button>
   );
 

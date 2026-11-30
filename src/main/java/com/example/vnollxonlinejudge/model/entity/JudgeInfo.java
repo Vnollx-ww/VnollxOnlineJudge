@@ -20,4 +20,6 @@ public class JudgeInfo {
     private Long problemId;
     private String createTime;
     private Long snowflakeId;
+    /** true 表示这是 OI 赛后结算消息，Consumer 不走 ACM 的实时统计逻辑。 */
+    private Boolean oiSettlement;
 }

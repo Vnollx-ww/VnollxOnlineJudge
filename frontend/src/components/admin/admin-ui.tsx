@@ -34,6 +34,8 @@ interface TableProps<T extends Record<string, any>> {
   size?: 'small' | 'middle' | 'large';
   className?: string;
   scroll?: unknown;
+  /** 空数据时展示的内容，默认“暂无数据”。 */
+  empty?: ReactNode;
 }
 
 type DataTableColumnConfig<T> = {
@@ -91,7 +93,8 @@ export function DataTable<T extends Record<string, any>>({
   );
 }
 
-export function Table<T extends Record<string, any>>({ columns, dataSource = [], rowKey, loading = false, pagination = false, size = 'middle', className = '' }: TableProps<T>) {
+export function Table<T extends Record<string, any>>({ columns, dataSource = [], rowKey, loading = false, pagination = false, size = 'middle', className = '', empty }: TableProps<T>) {
+  const isEmpty = !loading && dataSource.length === 0;
   const current = pagination && pagination.current ? pagination.current : 1;
   const pageSize = pagination && pagination.pageSize ? pagination.pageSize : dataSource.length || 10;
   const total = pagination && pagination.total !== undefined ? pagination.total : dataSource.length;
@@ -117,7 +120,7 @@ export function Table<T extends Record<string, any>>({ columns, dataSource = [],
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm ${className}`}>
-      <div className="relative min-h-0 flex-1 overflow-auto">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-auto">
         <table className="w-full border-collapse text-left">
           <thead className="sticky top-0 z-10 bg-white">
             <tr className="border-b border-gray-50 text-[11px] font-bold uppercase tracking-widest text-gray-400 shadow-sm shadow-gray-50">
@@ -132,12 +135,11 @@ export function Table<T extends Record<string, any>>({ columns, dataSource = [],
               ))}
             </tr>
           </thead>
-          <tbody className={loading && dataSource.length > 0 ? 'opacity-60' : undefined}>
-            {loading && dataSource.length === 0 ? (
-              <tr><td colSpan={columns.length} className="px-6 py-16 text-center text-sm font-medium text-gray-400"><Spin spinning /> 加载中...</td></tr>
-            ) : dataSource.length === 0 ? (
-              <tr><td colSpan={columns.length} className="px-6 py-16"><Empty description="暂无数据" /></td></tr>
-            ) : dataSource.map((record, rowIndex) => (
+          {!isEmpty ? (
+            <tbody className={loading && dataSource.length > 0 ? 'opacity-60' : undefined}>
+              {loading && dataSource.length === 0 ? (
+                <tr><td colSpan={columns.length} className="px-6 py-16 text-center text-sm font-medium text-gray-400"><Spin spinning /> 加载中...</td></tr>
+              ) : dataSource.map((record, rowIndex) => (
               <tr key={getKey(record, rowIndex)} className="group border-b border-gray-50 transition-colors last:border-b-0 hover:bg-blue-50/20">
                 {columns.map((column, columnIndex) => {
                   const value = column.dataIndex ? record[column.dataIndex] : undefined;
@@ -156,9 +158,15 @@ export function Table<T extends Record<string, any>>({ columns, dataSource = [],
                   );
                 })}
               </tr>
-            ))}
-          </tbody>
+              ))}
+            </tbody>
+          ) : null}
         </table>
+        {isEmpty ? (
+          <div className="flex flex-1 items-center justify-center">
+            {empty ?? <Empty description="暂无数据" />}
+          </div>
+        ) : null}
         {loading && dataSource.length > 0 ? (
           <div className="pointer-events-none absolute inset-0 grid place-items-center bg-white/40 backdrop-blur-[1px]">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white/90 px-4 py-2 text-sm font-medium text-gray-500 shadow-sm">

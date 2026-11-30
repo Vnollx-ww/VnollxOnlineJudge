@@ -116,10 +116,13 @@ public class JudgeConsumer {
                 actualOutput = result.getFiles().getStdout();
             }
         }
+        boolean oiSettlement = Boolean.TRUE.equals(judgeInfo.getOiSettlement());
         boolean competition = judgeInfo.getCompetitionId() != null && judgeInfo.getCompetitionId() != 0;
-        String storedError = competition ? null : errorInfo;
-        Integer storedPass = competition ? null : result.getPassCount();
-        Integer storedTest = competition ? null : result.getTestCount();
+        // OI 赛后结算需要保留 passCount/testCount 用于计分；ACM 比赛继续隐藏判题细节
+        boolean hideJudgeDetail = competition && !oiSettlement;
+        String storedError = hideJudgeDetail ? null : errorInfo;
+        Integer storedPass = hideJudgeDetail ? null : result.getPassCount();
+        Integer storedTest = hideJudgeDetail ? null : result.getTestCount();
         // 失败用例的输入 / 期望输出 / 用户实际输出：仅非比赛、非 AC 时随 WebSocket 推送给前端，不入库
         String pushCaseInput = null;
         String pushCaseExpected = null;
@@ -144,7 +147,11 @@ public class JudgeConsumer {
         // 后处理（比赛统计/标签/一血）失败绝不能覆盖已经得出的评测结果；
         // 比赛榜单/统计均从 submission 表派生，后处理失败不影响名次。
         try {
-            submissionService.processSubmission(judgeInfo, result.getStatus());
+            if (oiSettlement) {
+                submissionService.processOiSubmission(judgeInfo, result.getStatus());
+            } else {
+                submissionService.processSubmission(judgeInfo, result.getStatus());
+            }
         } catch (Exception e) {
             logger.error("评测后处理失败（不影响评测结果）: snowflakeId={}", judgeInfo.getSnowflakeId(), e);
         }

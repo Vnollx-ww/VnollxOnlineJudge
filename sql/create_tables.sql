@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 create table comment
 (
     id          bigint auto_increment
@@ -33,6 +35,8 @@ create table competition
     password      varchar(255)  null,
     need_password tinyint(1)    null,
     participant_type varchar(16) default 'INDIVIDUAL' not null,
+    rule          varchar(8) default 'ACM' not null,
+    is_settled    tinyint(1) default 0 not null,
     number        int default 0 null
 );
 
@@ -263,6 +267,13 @@ create index submission_competition_id_user_id_index
 create index submission_competition_id_team_id_index
     on submission (competition_id, team_id);
 
+-- OI：同一用户/队伍同一题只保留一条最终代码
+create index submission_competition_id_problem_id_user_id_index
+    on submission (competition_id, problem_id, user_id);
+
+create index submission_competition_id_problem_id_team_id_index
+    on submission (competition_id, problem_id, team_id);
+
 create table competition_team
 (
     id             bigint auto_increment
@@ -381,6 +392,7 @@ VALUES
 ('SUBMIT_LANGUAGE', 'Python', 'python', 3, 'green', 'success', 0, 1, 'Python 3 解释执行'),
 ('SUBMIT_LANGUAGE', 'Go', 'go', 4, 'cyan', 'primary', 0, 1, 'Golang 编译运行'),
 ('SUBMIT_LANGUAGE', 'JavaScript', 'javascript', 5, 'purple', 'primary', 0, 1, 'Node.js 运行'),
+('JUDGE_RESULT_STATUS', '已保存', '已保存', 0, 'default', 'default', 0, 1, 'OI 赛制已保存，赛后统一评测'),
 ('JUDGE_RESULT_STATUS', '等待评测', '等待评测', 1, 'default', 'default', 1, 1, '提交已入队，等待判题机处理'),
 ('JUDGE_RESULT_STATUS', '评测中', '评测中', 2, 'blue', 'processing', 0, 1, '判题机正在运行评测'),
 ('JUDGE_RESULT_STATUS', '答案正确', '答案正确', 3, 'green', 'success', 0, 1, 'Accepted'),

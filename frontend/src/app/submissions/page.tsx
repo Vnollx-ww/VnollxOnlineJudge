@@ -1,4 +1,4 @@
-import { AlertCircle, Clock, HardDrive, Layers } from 'lucide-react';
+import { AlertCircle, Clock, FileText, HardDrive, Layers } from 'lucide-react';
 import Select from '@/components/ui/select';
 import Input from '@/components/ui/input';
 import PageSurface from '@/components/common/page-surface';
@@ -7,7 +7,7 @@ import SubmissionCodeBlock from '@/components/editor/submission-code-block';
 import MetricCard from '@/components/common/metric-card';
 import { JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badge';
 import { formatDateTime } from '@/utils/date';
-import { Button, Switch, Table, Modal } from '@/components';
+import { Button, Switch, Table, Modal, EmptyState } from '@/components';
 import { useSubmissions, type Submission } from '@/hooks/submission/useSubmissions';
 
 const Submissions: React.FC = () => {
@@ -136,7 +136,7 @@ const Submissions: React.FC = () => {
 
   return (
       <div className="space-y-6">
-        <PageSurface title="提交记录" fullHeight={false}>
+        <PageSurface title="提交记录">
           <div className="flex flex-row items-center justify-between gap-4 mb-6 overflow-visible pb-1">
             <div className="flex flex-none flex-row items-center gap-3">
               <Input
@@ -180,6 +180,7 @@ const Submissions: React.FC = () => {
               dataSource={submissions}
               loading={loading}
               rowKey="id"
+              empty={<EmptyState icon={<FileText className="h-12 w-12" />} title="暂无提交记录" />}
           />
 
           <PagePagination

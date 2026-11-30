@@ -15,6 +15,8 @@ export interface Competition {
   needPassword?: boolean;
   number?: number;
   participantType?: 'INDIVIDUAL' | 'TEAM' | string;
+  rule?: 'ACM' | 'OI' | string;
+  isSettled?: boolean;
 }
 
 export interface Problem {
@@ -31,6 +33,7 @@ export interface CompetitionFormValues {
   password: string;
   needPassword: boolean;
   participantType: string;
+  rule: string;
 }
 
 export interface TeamFormValues {
@@ -63,6 +66,7 @@ export const defaultCompetitionForm: CompetitionFormValues = {
   password: '',
   needPassword: false,
   participantType: 'INDIVIDUAL',
+  rule: 'ACM',
 };
 
 export const defaultTeamForm: TeamFormValues = {
@@ -153,6 +157,7 @@ export const useAdminCompetitions = () => {
       password: competition.password || '',
       needPassword: competition.needPassword || false,
       participantType: competition.participantType || 'INDIVIDUAL',
+      rule: competition.rule || 'ACM',
     });
     setModalVisible(true);
   };
@@ -263,6 +268,7 @@ export const useAdminCompetitions = () => {
         password: values.needPassword ? values.password || '' : '',
         needPassword: values.needPassword || false,
         participantType: values.participantType || 'INDIVIDUAL',
+        rule: values.rule || 'ACM',
         ...(editingCompetition ? { id: editingCompetition.id } : {}),
       };
       const data = (await (editingCompetition

@@ -39,6 +39,12 @@ public class CompetitionRanklistVo {
         private Integer wrongCount = 0;
         private Integer solveMinutes;
         private String solveTime;
+        /** OI：本题得分；ACM 为 null。 */
+        private Integer score;
+        /** OI：本题满分（固定 100）；ACM 为 null。 */
+        private Integer maxScore;
+        /** OI：是否提交过本题。 */
+        private Boolean submitted = false;
     }
 
     @Data

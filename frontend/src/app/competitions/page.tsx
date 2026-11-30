@@ -1,6 +1,6 @@
 import Input from '@/components/ui/input';
-import { CalendarDays, Clock, Search } from 'lucide-react';
-import { Select, CompetitionStatusBadge, PageSurface, Button } from '@/components';
+import { CalendarDays, Clock, Search, Trophy } from 'lucide-react';
+import { Select, CompetitionStatusBadge, PageSurface, Button, EmptyState } from '@/components';
 import {
   useCompetitions,
   calculateCompetitionStatus,
@@ -98,10 +98,7 @@ const Competitions: React.FC = () => {
         </ol>
 
         {competitions.length === 0 && !loading && (
-          <div className="text-center py-12">
-            <img src="http://111.230.105.54:9000/markdown/微信图片_20260509104335_470_9.jpg" alt="比赛" className="mx-auto mb-4 h-12 w-12 rounded-2xl object-cover opacity-60" />
-            <p style={{ color: 'var(--gemini-text-secondary)' }}>暂无比赛数据</p>
-          </div>
+          <EmptyState icon={<Trophy className="h-12 w-12" />} title="暂无比赛数据" />
         )}
       </PageSurface>
     </div>

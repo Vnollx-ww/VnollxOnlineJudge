@@ -1,6 +1,6 @@
 import Input from '@/components/ui/input';
 import { BookOpen, CalendarDays, FileText, Search } from 'lucide-react';
-import { Select, PageSurface, Tag, Progress } from '@/components';
+import { Select, PageSurface, Tag, Progress, EmptyState } from '@/components';
 import { usePractices } from '@/hooks/practice/usePractices';
 
 const Practices: React.FC = () => {
@@ -100,10 +100,7 @@ const Practices: React.FC = () => {
         </ol>
 
         {practices.length === 0 && !loading && (
-          <div className="text-center py-12">
-            <BookOpen className="w-12 h-12 mx-auto mb-4" style={{ color: 'var(--gemini-text-disabled)' }} />
-            <p style={{ color: 'var(--gemini-text-secondary)' }}>暂无练习数据</p>
-          </div>
+          <EmptyState icon={<BookOpen className="h-12 w-12" />} title="暂无练习数据" />
         )}
       </PageSurface>
     </div>

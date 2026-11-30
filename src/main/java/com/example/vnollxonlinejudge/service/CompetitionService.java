@@ -10,8 +10,8 @@ import java.util.List;
 public interface CompetitionService {
     CompetitionVo getCompetitionById(Long id);
 
-    CompetitionVo createCompetition(String title,String description,String beginTime,String endTime,String password,Boolean needPassword,String participantType);
-    CompetitionVo updateCompetition(Long id,String title,String description,String beginTime,String endTime,String password,Boolean needPassword,String participantType);
+    CompetitionVo createCompetition(String title,String description,String beginTime,String endTime,String password,Boolean needPassword,String participantType,String rule);
+    CompetitionVo updateCompetition(Long id,String title,String description,String beginTime,String endTime,String password,Boolean needPassword,String participantType,String rule);
     List<CompetitionVo> getCompetitionList(int pageNum, int pageSize, String keyword);
     Long getCount(String keyword);
     void checkParticipation(Long competitionId, Long userId);
