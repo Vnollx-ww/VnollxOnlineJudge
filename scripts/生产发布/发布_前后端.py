@@ -24,7 +24,8 @@
 首次运行：
   服务器无需预先启动编排。脚本检测到容器缺失时会自动：
   启动 mysql/redis/rabbitmq/minio/go-judge -> 等待 MySQL 健康
-  -> 空库导入 sql/create_tables.sql -> 启动 vnollx + vnollx-web -> 等待健康。
+  -> 启动 vnollx + vnollx-web -> 等待健康。
+  数据库不会自动导入；首次需先手动导入 sql/create_tables.sql。
 
 配置：复制同目录 .env.example 为 .env（.env 已被 gitignore）。
 """
@@ -488,27 +489,6 @@ exit 1
     )
 
 
-def import_schema_if_empty(*, user: str, host: str, key: Path, remote_dir: str) -> None:
-    log.enter("检查数据库初始化")
-    remote_run(
-        user,
-        host,
-        key,
-        f"""
-set -e
-table_count=$(docker exec mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SHOW TABLES" vnollxonlinejudge' 2>/dev/null | wc -l)
-if [ "$table_count" -eq 0 ]; then
-  echo "数据库为空，导入 {remote_dir}/sql/create_tables.sql"
-  docker exec -i mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" vnollxonlinejudge' < {remote_dir}/sql/create_tables.sql
-else
-  echo "数据库已有 $table_count 张表，跳过初始化"
-fi
-""".strip(),
-        doing="空库导入 sql/create_tables.sql",
-    )
-    log.done()
-
-
 def wait_backend_healthy(
     *, user: str, host: str, key: Path, container: str, timeout_sec: int = 300
 ) -> None:
@@ -555,7 +535,7 @@ def bootstrap_stack(
         doing="启动 mysql / redis / rabbitmq / minio / go-judge",
     )
     wait_mysql_healthy(user=user, host=host, key=key)
-    import_schema_if_empty(user=user, host=host, key=key, remote_dir=remote_dir)
+    log.info("数据库不会由本脚本导入；如为空请先手动导入 sql/create_tables.sql，否则后端健康检查会失败")
     remote_run(
         user,
         host,
@@ -939,9 +919,6 @@ def main() -> int:
                 log.success_banner([f"gateway 镜像: {gateway_image}", "更新方式: 重建 vnollx-web"])
 
             elif only_backend:
-                import_schema_if_empty(
-                    user=user, host=host, key=key, remote_dir=remote_dir
-                )
                 deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
                 log.success_banner(
                     [
@@ -953,9 +930,6 @@ def main() -> int:
                 )
 
             elif backend_and_frontend:
-                import_schema_if_empty(
-                    user=user, host=host, key=key, remote_dir=remote_dir
-                )
                 deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
                 replace_remote_static(
                     user=user, host=host, key=key, remote_dir=remote_dir, dist=FRONTEND_DIST
@@ -969,9 +943,6 @@ def main() -> int:
                 )
 
             else:
-                import_schema_if_empty(
-                    user=user, host=host, key=key, remote_dir=remote_dir
-                )
                 deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
                 recreate_gateway(
                     user=user, host=host, key=key, remote_dir=remote_dir, gateway_port=gateway_port
