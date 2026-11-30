@@ -8,8 +8,9 @@ import { commentApi, competitionApi, fetchDictWithCache, judgeApi, readCachedDic
 import { getUserInfo, isAuthenticated } from '@/utils/auth';
 import { useJudgeWebSocket } from '@/hooks/judge/useJudgeWebSocket';
 import { useCompetitionFirstBloodWebSocket } from '@/hooks/competition/useCompetitionFirstBloodWebSocket';
-import { mapJudgeStatusToVariant } from '@/components';
-import type { OnlineIdeSettings, WorkbenchResultData } from '@/components';
+import { mapJudgeStatusToVariant } from '@/components/editor/workbench-result';
+import type { WorkbenchResultData } from '@/components/editor/workbench-result';
+import type { OnlineIdeSettings } from '@/components/editor/online-ide-toolbar';
 import type { JudgeMessage } from '@/types';
 
 export interface ProblemExampleItem {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, Lock, Mail, User, X } from 'lucide-react';
-import { Toast, type ToastState } from '@/components';
+import Toast, { type ToastState } from '@/components/ui/toast';
 import { authApi } from '@/lib';
 import { getRememberedLogin, setRememberedLogin, setToken } from '@/utils/auth';
 import type { ApiResponse } from '@/types';

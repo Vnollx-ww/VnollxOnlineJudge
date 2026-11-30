@@ -8,8 +8,9 @@ import { commentApi, fetchDictWithCache, judgeApi, problemApi, readCachedDict, s
 import { copyTextToClipboard } from '@/utils/clipboard';
 import { getUserInfo, isAuthenticated } from '@/utils/auth';
 import { useJudgeWebSocket } from '@/hooks/judge/useJudgeWebSocket';
-import { mapJudgeStatusToVariant } from '@/components';
-import type { OnlineIdeSettings, WorkbenchResultData } from '@/components';
+import { mapJudgeStatusToVariant } from '@/components/editor/workbench-result';
+import type { WorkbenchResultData } from '@/components/editor/workbench-result';
+import type { OnlineIdeSettings } from '@/components/editor/online-ide-toolbar';
 import type { ApiResponse, JudgeMessage } from '@/types';
 
 marked.setOptions({ gfm: true, breaks: true });

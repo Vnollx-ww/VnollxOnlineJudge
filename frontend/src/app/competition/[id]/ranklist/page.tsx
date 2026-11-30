@@ -227,9 +227,9 @@ const getProblemCellClassName = (result?: ProblemResult, isOi = false) => {
     if (!result?.submitted) return `${baseClassName} bg-white`;
     const score = result.score || 0;
     const maxScore = result.maxScore || 0;
-    if (maxScore > 0 && score >= maxScore) return `${baseClassName} bg-[#98e6b1]`;
-    if (score > 0) return `${baseClassName} bg-[#ffe5a3]`;
-    return `${baseClassName} bg-[#f7b2b2]`;
+    if (maxScore > 0 && score >= maxScore) return `${baseClassName} bg-[#e4f8e9]`;
+    if (score > 0) return `${baseClassName} bg-[#fff4d6]`;
+    return `${baseClassName} bg-[#fde8e8]`;
   }
   if (!result) return `${baseClassName} bg-white`;
   if (result.solved) {
@@ -250,11 +250,13 @@ const renderProblemCell = (result?: ProblemResult, isOi = false) => {
     const score = result.score || 0;
     const maxScore = result.maxScore || 0;
     const full = maxScore > 0 && score >= maxScore;
-    const stateLabel = full ? '通过' : score > 0 ? '部分得分' : '错误';
+    const stateLabel = full ? '通过' : score > 0 ? '部分得分' : '未得分';
     return (
-      <span className="flex h-full items-center justify-center gap-0.5" title={stateLabel}>
+      <span
+        className="flex h-full items-center justify-center"
+        title={`${score}/${maxScore || 100}，${stateLabel}`}
+      >
         <span className={full ? 'text-[#15803d]' : score > 0 ? 'text-[#b45309]' : 'text-[#dc2626]'}>{score}</span>
-        {maxScore > 0 && <span className="self-start -mt-1 text-[12px] leading-none text-[#777]">/{maxScore}</span>}
       </span>
     );
   }

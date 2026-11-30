@@ -1,16 +1,20 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { Shield, PanelLeftClose, PanelLeftOpen, Home } from 'lucide-react';
-import AdminUsers from './AdminUsers';
-import AdminProblems from './AdminProblems';
-import AdminSolves from './AdminSolves';
-import AdminCompetitions from './AdminCompetitions';
-import AdminPractices from './AdminPractices';
-import AdminDicts from './AdminDicts';
-import AdminPermissions from './AdminPermissions';
-import AdminRoles from './AdminRoles';
-import AdminStatistics from './AdminStatistics';
-import AdminNotifications from './AdminNotifications';
+import LoadingState from '@/components/common/loading-state';
 import { useAdmin, SIDER_WIDTH, SIDER_COLLAPSED_WIDTH } from '@/hooks/admin/useAdmin';
+
+// 后台各页签按需加载：图表库（recharts）、富文本/markdown 等只在对应页签加载
+const AdminUsers = lazy(() => import('./AdminUsers'));
+const AdminProblems = lazy(() => import('./AdminProblems'));
+const AdminSolves = lazy(() => import('./AdminSolves'));
+const AdminCompetitions = lazy(() => import('./AdminCompetitions'));
+const AdminPractices = lazy(() => import('./AdminPractices'));
+const AdminDicts = lazy(() => import('./AdminDicts'));
+const AdminPermissions = lazy(() => import('./AdminPermissions'));
+const AdminRoles = lazy(() => import('./AdminRoles'));
+const AdminStatistics = lazy(() => import('./AdminStatistics'));
+const AdminNotifications = lazy(() => import('./AdminNotifications'));
 
 const Admin: React.FC = () => {
   const {
@@ -106,19 +110,27 @@ const Admin: React.FC = () => {
         }}
       >
         <main className="admin-content overflow-hidden">
-          <Routes>
-            <Route path="users" element={<AdminUsers />} />
-            <Route path="problems" element={<AdminProblems />} />
-            <Route path="solves" element={<AdminSolves />} />
-            <Route path="competitions" element={<AdminCompetitions />} />
-            <Route path="practices" element={<AdminPractices />} />
-            <Route path="statistics" element={<AdminStatistics />} />
-            <Route path="roles" element={<AdminRoles />} />
-            <Route path="permissions" element={<AdminPermissions />} />
-            <Route path="dicts" element={<AdminDicts />} />
-            <Route path="notifications" element={<AdminNotifications />} />
-            <Route path="*" element={<AdminUsers />} />
-          </Routes>
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full items-center justify-center">
+                <LoadingState title="加载中..." />
+              </div>
+            }
+          >
+            <Routes>
+              <Route path="users" element={<AdminUsers />} />
+              <Route path="problems" element={<AdminProblems />} />
+              <Route path="solves" element={<AdminSolves />} />
+              <Route path="competitions" element={<AdminCompetitions />} />
+              <Route path="practices" element={<AdminPractices />} />
+              <Route path="statistics" element={<AdminStatistics />} />
+              <Route path="roles" element={<AdminRoles />} />
+              <Route path="permissions" element={<AdminPermissions />} />
+              <Route path="dicts" element={<AdminDicts />} />
+              <Route path="notifications" element={<AdminNotifications />} />
+              <Route path="*" element={<AdminUsers />} />
+            </Routes>
+          </Suspense>
         </main>
       </div>
     </div>

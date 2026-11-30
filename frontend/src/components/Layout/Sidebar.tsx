@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { confirm, Dropdown } from '../../components';
+import confirm from '../ui/confirm';
+import Dropdown from '../ui/dropdown';
 import Avatar from '../ui/avatar';
 import Badge from '../ui/badge';
 import Tooltip from '../ui/tooltip';

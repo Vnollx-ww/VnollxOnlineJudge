@@ -1,21 +1,7 @@
-// Layout
-export { AppLayout, Sidebar } from './Layout';
-
-// Auth
-export { default as AuthModal } from './auth/auth-modal';
-
-// Particle Background
-export { default as ParticleBackground } from './common/particle-background';
-
-// Code Editor
-export { default as CodeEditor } from './editor/code-editor';
-
-// Online IDE Toolbar
-export { default as OnlineIdeToolbar } from './editor/online-ide-toolbar';
-export type { OnlineIdeLanguageOption, OnlineIdeSettings } from './editor/online-ide-toolbar';
-
-// Code Window (for demo)
-export { default as CodeWindow } from './editor/code-window';
+// 注意：重型/编辑器类组件（CodeEditor、ProblemWorkbench、SubmissionCodeBlock、
+// WorkbenchResult、CodeWindow 等）不再从 barrel 导出——barrel 会被几乎所有页面引用，
+// 这里导出它们会把 Monaco 周边的编辑器代码和语法高亮库拖进公共 chunk。
+// 使用方请直接 import '@/components/editor/xxx'。
 
 // Count Up Animation
 export { default as CountUp } from './common/count-up';
@@ -98,10 +84,6 @@ export * from './admin/admin-ui';
 // Permission Guard
 export { default as PermissionGuard } from './common/permission-guard';
 
-// Problem Workbench Layout
-export { default as ProblemWorkbench } from './editor/problem-workbench';
-export type { ProblemWorkbenchProps, WorkbenchTab } from './editor/problem-workbench';
-
 // Metric Card (统一的小指标卡片)
 export { default as MetricCard } from './common/metric-card';
 export type { MetricCardProps, MetricCardTone } from './common/metric-card';
@@ -121,10 +103,6 @@ export type { EmptyStateProps } from './common/empty-state';
 // Loading State (统一的页面/列表加载态)
 export { default as LoadingState } from './common/loading-state';
 export type { LoadingStateProps } from './common/loading-state';
-
-// Submission Code Block (SyntaxHighlighter + 复制按钮)
-export { default as SubmissionCodeBlock } from './editor/submission-code-block';
-export type { SubmissionCodeBlockProps } from './editor/submission-code-block';
 
 // Page Pagination (统一的"共 X 条 + 快速跳转"分页条)
 export { default as PagePagination } from './common/page-pagination';
@@ -147,11 +125,3 @@ export type { BalloonIconProps } from './common/balloon-icon';
 // Problem Examples (题目示例输入/输出卡片)
 export { default as ProblemExamples } from './problem/problem-examples';
 export type { ProblemExample } from './problem/problem-examples';
-
-// Workbench Result View (inline, borderless)
-export { default as WorkbenchResult, mapJudgeStatusToVariant } from './editor/workbench-result';
-export type {
-  WorkbenchResultData,
-  WorkbenchResultMetrics,
-  WorkbenchResultVariant,
-} from './editor/workbench-result';

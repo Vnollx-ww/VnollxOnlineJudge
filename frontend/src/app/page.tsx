@@ -5,7 +5,8 @@ import {
   Trophy,
   Terminal,
 } from 'lucide-react';
-import { CountUp, CodeWindow } from '@/components';
+import { CountUp } from '@/components';
+import CodeWindow from '@/components/editor/code-window';
 import { useHome } from '@/hooks/home/useHome';
 
 const Home: React.FC = () => {

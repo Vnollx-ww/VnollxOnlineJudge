@@ -28,14 +28,34 @@ export default defineConfig({
     // 代码分割优化
     rollupOptions: {
       output: {
-        // 手动分割代码块
-        manualChunks: {
-          // React 核心库单独打包
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          // Markdown 相关库单独打包
-          'markdown-vendor': ['marked', 'react-syntax-highlighter', 'highlight.js'],
-          // 其他工具库
-          'utils-vendor': ['axios', 'dayjs', 'dompurify'],
+        // 手动分割代码块：重依赖各自成 chunk，只在真正用到的路由/页签加载。
+        // 必须用函数形式：对象形式会让 Vite 的 preload helper 被塞进某个 vendor chunk，
+        // 导致入口静态导入该 chunk（例如 630KB 的语法高亮库）。
+        manualChunks(id) {
+          const p = id.replace(/\\/g, '/');
+
+          // Vite 的 preload helper 必须单独成 chunk：否则 Rollup 会把它并进某个
+          // 重依赖 chunk，入口为了拿到 helper 会静态导入整个重 chunk。
+          if (p.includes('vite/preload-helper')) return 'preload-helper';
+
+          if (!p.includes('node_modules')) return;
+
+          // React 核心库（首屏）
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(p)) return 'react-vendor';
+          if (/\/node_modules\/react-router(-dom)?\//.test(p)) return 'react-vendor';
+          // Markdown 解析 / 清洗（题目、题解、后台题目编辑）
+          if (/\/node_modules\/(marked|dompurify)\//.test(p)) return 'markdown-vendor';
+          // highlight.js 用于 Markdown 代码块
+          if (/\/node_modules\/highlight\.js\//.test(p)) return 'highlight-vendor';
+          // 数学公式
+          if (/\/node_modules\/katex\//.test(p)) return 'katex-vendor';
+          // 提交代码展示（仅提交记录/题目结果面板）
+          if (/\/node_modules\/(react-syntax-highlighter|refractor|prismjs|hastscript|hast-util-parse-selector)\//.test(p)) return 'syntax-vendor';
+          // 图表（仅排行榜/用户主页/后台统计）
+          if (/\/node_modules\/(recharts|react-smooth|victory-vendor|d3-[^/]+)\//.test(p)) return 'charts-vendor';
+          // 其他工具库（首屏）
+          if (/\/node_modules\/(axios|dayjs)\//.test(p)) return 'utils-vendor';
+          return;
         },
         // 优化 chunk 文件名
         chunkFileNames: 'assets/js/[name]-[hash].js',

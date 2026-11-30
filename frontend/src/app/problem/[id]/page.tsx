@@ -14,8 +14,16 @@ import {
 import dayjs from 'dayjs';
 import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
-import { CodeEditor, OnlineIdeToolbar, ProblemExamples, ProblemWorkbench, SubmissionCodeBlock, WorkbenchResult } from '@/components';
+import CodeEditor, { preloadMonacoEditor } from '@/components/editor/code-editor';
+import OnlineIdeToolbar from '@/components/editor/online-ide-toolbar';
+import ProblemExamples from '@/components/problem/problem-examples';
+import ProblemWorkbench from '@/components/editor/problem-workbench';
+import SubmissionCodeBlock from '@/components/editor/submission-code-block';
+import WorkbenchResult from '@/components/editor/workbench-result';
 import SuccessCelebration from '@/components/common/success-celebration';
+
+// 仅在题目页启动 Monaco 预加载：与页面渲染并行下载，其他路由不再拉取 3.7MB 编辑器
+preloadMonacoEditor();
 import {
   useProblemDetail,
   type Comment,
