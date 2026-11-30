@@ -123,6 +123,7 @@ create table problem
     datazip        varchar(255)         null,
     judge_mode     varchar(20) default 'standard' null,
     checker_file   varchar(255)         null,
+    float_tolerance double              null,
     hint           text                 null,
     input_format   text                 null,
     output_format  text                 null,
