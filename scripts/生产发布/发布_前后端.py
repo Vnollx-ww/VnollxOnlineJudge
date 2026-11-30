@@ -38,6 +38,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 from pathlib import Path
 
@@ -285,14 +286,20 @@ def upload_file(key: Path, local: Path, remote_target: str, *, doing: str) -> No
     run([*scp_base(key), str(local), remote_target])
 
 
-def upload_dir_contents(key: Path, local_dir: Path, remote_dir: str, *, doing: str) -> None:
-    items = [str(p) for p in local_dir.iterdir()]
-    if not items:
-        raise RuntimeError(f"目录为空: {local_dir}")
-    dest = remote_dir if remote_dir.endswith("/") else f"{remote_dir}/"
-    log.doing(doing)
-    log.info(f"将上传 {len(items)} 个条目到 {dest}")
-    run([*scp_base(key), "-r", *items, dest])
+def upload_dir_as_tar(
+    key: Path, local_dir: Path, remote_tar: str, archive: Path, *, doing: str
+) -> None:
+    """把前端 dist 打成一个 tar.gz 上传，避免逐文件 scp 在 Windows 上丢文件/太慢。"""
+    if archive.exists():
+        archive.unlink()
+    log.doing(f"打包 {local_dir} → {archive.name}")
+    with tarfile.open(archive, "w:gz") as tar:
+        for item in sorted(local_dir.iterdir()):
+            tar.add(item, arcname=item.name)
+    try:
+        upload_file(key, archive, remote_tar, doing=doing)
+    finally:
+        archive.unlink(missing_ok=True)
 
 
 def cleanup_remote_tar(*, user: str, host: str, key: Path, remote_dir: str, tar_name: str) -> None:
@@ -614,6 +621,7 @@ def replace_remote_static(
     remote = f"{user}@{host}"
     next_remote = f"{remote_dir}/static.next"
     log.enter("无感替换前端静态资源")
+    remote_tar = f"{remote_dir}/static-dist.tar.gz"
     remote_run(
         user,
         host,
@@ -621,11 +629,19 @@ def replace_remote_static(
         f"rm -rf {next_remote} && mkdir -p {next_remote} {remote_dir}/static",
         doing=f"准备 {next_remote}",
     )
-    upload_dir_contents(
+    upload_dir_as_tar(
         key,
         dist,
-        f"{remote}:{next_remote}",
-        doing=f"上传 {dist} → {next_remote}",
+        f"{remote}:{remote_tar}",
+        DIST_DIR / "static-dist.tar.gz",
+        doing=f"上传前端 dist 压缩包 → {remote}:{remote_tar}",
+    )
+    remote_run(
+        user,
+        host,
+        key,
+        f"tar -xzf {remote_tar} -C {next_remote} && rm -f {remote_tar}",
+        doing=f"解压 {remote_tar} → {next_remote}",
     )
     remote_run(
         user,

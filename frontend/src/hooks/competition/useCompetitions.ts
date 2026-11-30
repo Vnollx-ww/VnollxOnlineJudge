@@ -14,6 +14,7 @@ export interface Competition {
   beginTime: string;
   endTime: string;
   number?: number;
+  rule?: string;
 }
 
 export const calculateCompetitionStatus = (beginTime: string, endTime: string) =>
