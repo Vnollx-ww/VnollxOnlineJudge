@@ -134,8 +134,8 @@ services:
 
   # ==================== Go-Judge (评测沙箱) ====================
   go-judge:
-    image: criyle/go-judge:latest
-    container_name: go-judge
+    image: vnollx-judge:latest
+    container_name: vnollxoj-go-judge
     ports:
       # 仅绑定回环地址供宿主机本地调试；容器间通过 app-network 访问
       - "127.0.0.1:5050:5050"

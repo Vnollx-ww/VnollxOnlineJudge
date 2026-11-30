@@ -33,3 +33,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### 镜像导出包 ###
+dist/
