@@ -19,7 +19,7 @@
   3. frontend: npm run build（产物 frontend/dist）
   4. scp 镜像包到服务器
   5. 交互确认后：同步 compose/nginx/脚本 -> 导入镜像 -> 蓝绿更新 vnollx
-     -> 重建网关 vnollx-web -> 无感替换 static
+     -> reload 网关 vnollx-web -> 无感替换 static
 
 首次运行：
   服务器无需预先启动编排。脚本检测到容器缺失时会自动：
@@ -575,24 +575,36 @@ exit 1
     )
 
 
-def recreate_gateway(
+def ensure_gateway(
     *,
     user: str,
     host: str,
     key: Path,
     remote_dir: str,
+    nginx_container: str,
     gateway_port: str,
+    force_recreate: bool = False,
 ) -> None:
-    log.enter("重建前端网关 vnollx-web")
-    remote_run(
-        user,
-        host,
-        key,
-        f"cd {remote_dir} && docker compose up -d --no-deps --force-recreate --pull never vnollx-web",
-        doing="docker compose up -d --no-deps --force-recreate vnollx-web",
-    )
+    if force_recreate:
+        log.enter("重建前端网关 vnollx-web")
+        remote_run(
+            user,
+            host,
+            key,
+            f"cd {remote_dir} && docker compose up -d --no-deps --force-recreate --pull never vnollx-web",
+            doing="docker compose up -d --no-deps --force-recreate vnollx-web",
+        )
+    else:
+        log.enter("reload 前端网关 vnollx-web")
+        remote_run(
+            user,
+            host,
+            key,
+            f"docker exec {nginx_container} nginx -t && docker exec {nginx_container} nginx -s reload",
+            doing="nginx -t && nginx -s reload（mounted 配置热更新，不重启容器）",
+        )
     wait_gateway_healthy(user=user, host=host, key=key, gateway_port=gateway_port)
-    log.done(msg="网关已重建并健康")
+    log.done(msg="网关已重建并健康" if force_recreate else "网关已 reload 并健康")
 
 
 def replace_remote_static(
@@ -674,7 +686,7 @@ def parse_args() -> argparse.Namespace:
     scope.add_argument(
         "--only-nginx",
         action="store_true",
-        help="仅同步配置并重建前端网关容器",
+        help="仅同步配置并重建前端网关容器（网关镜像本身变更时使用）",
     )
     parser.add_argument("--skip-build", action="store_true", help="跳过本地构建，使用已有 tar / dist")
     parser.add_argument("--skip-upload", action="store_true", help="跳过 scp，使用服务器已有镜像包")
@@ -834,7 +846,7 @@ def main() -> int:
         print("       • 无感替换前端 static")
     else:
         print("       • 蓝绿更新 vnollx")
-        print("       • 重建 vnollx-web 网关")
+        print("       • reload vnollx-web 网关（配置热更新）")
         print("       • 无感替换前端 static")
     print("═" * 56)
     if args.yes:
@@ -913,8 +925,14 @@ def main() -> int:
                     user=user, host=host, key=key, gateway_image=gateway_image
                 ):
                     raise RuntimeError(f"服务器缺少网关镜像: {gateway_image}")
-                recreate_gateway(
-                    user=user, host=host, key=key, remote_dir=remote_dir, gateway_port=gateway_port
+                ensure_gateway(
+                    user=user,
+                    host=host,
+                    key=key,
+                    remote_dir=remote_dir,
+                    nginx_container=nginx_container,
+                    gateway_port=gateway_port,
+                    force_recreate=True,
                 )
                 log.success_banner([f"gateway 镜像: {gateway_image}", "更新方式: 重建 vnollx-web"])
 
@@ -944,8 +962,13 @@ def main() -> int:
 
             else:
                 deploy_backend(user=user, host=host, key=key, remote_dir=remote_dir)
-                recreate_gateway(
-                    user=user, host=host, key=key, remote_dir=remote_dir, gateway_port=gateway_port
+                ensure_gateway(
+                    user=user,
+                    host=host,
+                    key=key,
+                    remote_dir=remote_dir,
+                    nginx_container=nginx_container,
+                    gateway_port=gateway_port,
                 )
                 replace_remote_static(
                     user=user, host=host, key=key, remote_dir=remote_dir, dist=FRONTEND_DIST
@@ -956,7 +979,7 @@ def main() -> int:
                         f"gateway 镜像: {gateway_image}",
                         f"前端静态:     {remote_dir}/static",
                         f"镜像包路径:   {remote_dir}/{tar_name}",
-                        "更新方式:     后端蓝绿 + 网关重建 + 前端无感替换",
+                        "更新方式:     后端蓝绿 + 网关 reload + 前端无感替换",
                     ]
                 )
 
