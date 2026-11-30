@@ -7,12 +7,15 @@ import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.config.RetryInterceptorBuilder;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.rabbit.retry.RepublishMessageRecoverer;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -44,6 +47,24 @@ public class RabbitMQConfig {
     @Bean
     public Queue replyQueue() {
         return new Queue("replyQueue", true);
+    }
+
+    /** 评测消息重试耗尽后的死信队列，保留原始消息和异常堆栈，便于人工排查/重放。 */
+    @Bean
+    public Queue judgeDeadLetterQueue() {
+        return new Queue("judge.dlq", true);
+    }
+
+    @Bean
+    public DirectExchange judgeDeadLetterExchange() {
+        return new DirectExchange("judge.dlx");
+    }
+
+    @Bean
+    public Binding judgeDeadLetterBinding() {
+        return BindingBuilder.bind(judgeDeadLetterQueue())
+                .to(judgeDeadLetterExchange())
+                .with("judge.dead");
     }
 
     // 交换器定义
@@ -88,15 +109,24 @@ public class RabbitMQConfig {
     }
 
     /**
-     * 评测队列专用：Consumer 内部已兜底所有异常，这里再关闭默认 requeue，
-     * 避免任何漏网异常导致消息无限重投、阻塞整条评测队列。
+     * 评测队列专用：
+     * <ul>
+     *   <li>数据库等瞬时异常由 RetryInterceptor 有限重试 3 次；</li>
+     *   <li>重试耗尽后 RepublishMessageRecoverer 把消息转投死信队列，避免静默丢失；</li>
+     *   <li>默认不 requeue，避免永久性毒消息无限阻塞评测队列。</li>
+     * </ul>
      * 通知队列仍使用默认工厂，保持原有重试行为。
      */
     @Bean("judgeListenerContainerFactory")
     public SimpleRabbitListenerContainerFactory judgeListenerContainerFactory(
-            ConnectionFactory connectionFactory) {
+            ConnectionFactory connectionFactory, RabbitTemplate rabbitTemplate) {
         SimpleRabbitListenerContainerFactory factory = buildListenerContainerFactory(connectionFactory);
         factory.setDefaultRequeueRejected(false);
+        factory.setAdviceChain(RetryInterceptorBuilder.stateless()
+                .maxAttempts(3)
+                .backOffOptions(1000, 2.0, 10000)
+                .recoverer(new RepublishMessageRecoverer(rabbitTemplate, "judge.dlx", "judge.dead"))
+                .build());
         return factory;
     }
 

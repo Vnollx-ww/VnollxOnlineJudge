@@ -15,6 +15,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.retry.RetryContext;
+import org.springframework.retry.support.RetrySynchronizationManager;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -52,7 +55,12 @@ public class JudgeConsumer {
         JudgeInfo judgeInfo = null;
         try {
             judgeInfo = objectMapper.readValue(message.getBody(), JudgeInfo.class);
-            handle(judgeInfo, message.getMessageProperties().isRedelivered());
+            handle(judgeInfo, Boolean.TRUE.equals(message.getMessageProperties().isRedelivered()));
+        } catch (DataAccessException e) {
+            // 数据库瞬时故障不能直接 ack：交给监听器的有限重试，耗尽后进入死信队列
+            logger.error("处理评测消息遇到数据库异常，交由重试/死信处理: snowflakeId={}",
+                    judgeInfo != null ? judgeInfo.getSnowflakeId() : null, e);
+            throw e;
         } catch (Exception e) {
             logger.error("处理评测消息失败: snowflakeId={}",
                     judgeInfo != null ? judgeInfo.getSnowflakeId() : null, e);
@@ -60,7 +68,7 @@ public class JudgeConsumer {
                 // 评测服务失败：把仍在等待/评测中的提交标记为“判题错误”
                 markJudgeError(judgeInfo);
             }
-            // 不重新抛出：消息会被 ack，避免毒消息无限重投；失败状态已经落库
+            // 业务失败不重投，避免毒消息无限循环；失败状态已经落库
         }
     }
 
@@ -68,8 +76,11 @@ public class JudgeConsumer {
         logger.info("Received message from judgeQueue");
         logger.info("Processing submission: snowflakeId={}, userId={}", judgeInfo.getSnowflakeId(), judgeInfo.getUserId());
 
-        // 原子地切换为“评测中”：重复投递且已出最终结果的消息直接跳过，避免重复评测
-        if (!submissionService.tryMarkJudging(judgeInfo.getSnowflakeId(), redelivered)) {
+        // 原子地切换为“评测中”：重复投递且已出最终结果的消息直接跳过，避免重复评测。
+        // 数据库异常重试时状态可能已是“评测中”，允许重试继续处理。
+        RetryContext retryContext = RetrySynchronizationManager.getContext();
+        boolean retrying = retryContext != null && retryContext.getRetryCount() > 0;
+        if (!submissionService.tryMarkJudging(judgeInfo.getSnowflakeId(), redelivered || retrying)) {
             logger.info("提交已不在等待/评测中状态，跳过重复消息: snowflakeId={}", judgeInfo.getSnowflakeId());
             return;
         }
@@ -147,8 +158,17 @@ public class JudgeConsumer {
             return;
         }
         try {
-            submissionService.markJudgeErrorIfPending(judgeInfo.getSnowflakeId(), JUDGE_ERROR_DESCRIPTION);
-            sendUpdate(judgeInfo, "判题错误", null, null, null, null, null);
+            boolean updated = submissionService.markJudgeErrorIfPending(
+                    judgeInfo.getSnowflakeId(), JUDGE_ERROR_DESCRIPTION);
+            if (updated) {
+                sendUpdate(judgeInfo, "判题错误", null, null, null, null, null);
+            } else {
+                logger.info("提交已有最终结果，跳过判题错误推送: snowflakeId={}", judgeInfo.getSnowflakeId());
+            }
+        } catch (DataAccessException e) {
+            logger.error("标记判题错误遇到数据库异常，交由重试/死信处理: snowflakeId={}",
+                    judgeInfo.getSnowflakeId(), e);
+            throw e;
         } catch (Exception e) {
             logger.error("标记判题错误失败: snowflakeId={}", judgeInfo.getSnowflakeId(), e);
         }

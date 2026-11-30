@@ -28,7 +28,7 @@ spring:
   data:
     redis:
       host: localhost
-      port: 6379
+      port: 6380
       # 本地 Redis 默认无密码；如有密码请直接填写 password
       timeout: 10000
       connect-timeout: 10000
@@ -83,7 +83,7 @@ go-judge:
   default-float-tolerance: 0.0001
 
 server:
-  port: 8080
+  port: 7070
   servlet:
     encoding:
       charset: UTF-8
@@ -93,8 +93,9 @@ server:
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.example.vnollxonlinejudge.model.entity
-  configuration:
-    default-executor-type: batch
+  # 使用默认 SIMPLE 执行器：BatchExecutor 的 update 返回值恒为
+  # BATCH_UPDATE_RETURN_VALUE(-2147482646)，会导致 SqlHelper.retBool 恒 false。
+  # 需要批量插入时由 saveBatch 等方法显式使用 ExecutorType.BATCH。
 
 management:
   endpoints:

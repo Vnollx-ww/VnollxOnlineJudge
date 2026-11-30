@@ -148,7 +148,7 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
         String language = option == null ? "C++" : switch (option) {
             case "java" -> "Java";
             case "python" -> "Python";
-            case "go", "golang" -> "Go";
+            case "go", "golang" -> "Golang";
             case "javascript" -> "JavaScript";
             default -> "C++";
         };
@@ -255,10 +255,11 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
             if (!alreadySolved) {
                 // 未通过的提交只增加标签提交数，不能再增加通过数
                 updateTagPassStatusSafely(userId, titleRow.getId(), 0L);
-                if (!rankCompetition) {
-                    userService.updateSubmitCount(userId, 0);
-                    problemService.updatePassCount(problemId, 0);
-                }
+            }
+            // 非比赛提交数无论此前是否 AC 都要累加，否则 AC 后的 WA/CE 会少算
+            if (!rankCompetition) {
+                userService.updateSubmitCount(userId, 0);
+                problemService.updatePassCount(problemId, 0);
             }
         }
     }

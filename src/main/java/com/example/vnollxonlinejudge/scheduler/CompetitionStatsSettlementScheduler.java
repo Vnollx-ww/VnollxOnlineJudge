@@ -22,7 +22,8 @@ import java.util.List;
 @Component
 public class CompetitionStatsSettlementScheduler {
     private static final Logger logger = LoggerFactory.getLogger(CompetitionStatsSettlementScheduler.class);
-    private static final long LOOKBACK_SECONDS = 2 * 60 * 60L;
+    /** 结算回看窗口：覆盖评测积压导致的延迟结算，幂等重算。 */
+    private static final long LOOKBACK_SECONDS = 24 * 60 * 60L;
 
     private final CompetitionMapper competitionMapper;
     private final CompetitionService competitionService;
