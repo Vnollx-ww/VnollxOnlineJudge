@@ -1,6 +1,6 @@
 import { type ChangeEvent } from 'react';
 import { CheckCircle2, Edit, Layers3, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
-import { Button, Empty, Field, InputNumber, Modal, Spin, Tag } from '@/components';
+import { Button, EmptyState, Field, InputNumber, LoadingState, Modal, Tag } from '@/components';
 import Input from '@/components/ui/input';
 import Select from '@/components/ui/select';
 import { useAdminDicts, statusOptions, defaultOptions } from '@/hooks/admin/useAdminDicts';
@@ -54,11 +54,11 @@ const AdminDicts: React.FC = () => {
             </div>
             <Input value={typeKeyword} onChange={(event) => setTypeKeyword(event.target.value)} placeholder="搜索名称或编码" allowClear prefix={<Search className="h-4 w-4" />} />
           </div>
-          <div className="min-h-0 flex-1 overflow-auto p-3">
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto p-3">
             {typeLoading ? (
-              <div className="flex h-full items-center justify-center gap-2 text-sm text-slate-400"><Spin spinning /> 加载中...</div>
+              <LoadingState />
             ) : filteredTypes.length === 0 ? (
-              <Empty description="暂无字典类型" />
+              <EmptyState title="暂无字典类型" />
             ) : (
               <div className="space-y-2">
                 {filteredTypes.map((item) => {
@@ -103,13 +103,13 @@ const AdminDicts: React.FC = () => {
               <Button type="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateData} disabled={!selectedType} style={{ backgroundColor: 'var(--gemini-accent)', color: 'var(--gemini-accent-text)', border: 'none' }}>新增数据</Button>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto p-4">
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
             {!selectedType ? (
-              <div className="flex h-full items-center justify-center"><Empty description="请先选择一个字典类型" /></div>
+              <EmptyState title="请先选择一个字典类型" />
             ) : dataLoading ? (
-              <div className="flex h-full items-center justify-center gap-2 text-sm text-slate-400"><Spin spinning /> 加载中...</div>
+              <LoadingState />
             ) : dataList.length === 0 ? (
-              <div className="flex h-full items-center justify-center"><Empty description="暂无字典数据" /></div>
+              <EmptyState title="暂无字典数据" />
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
                 {dataList.map((item) => (

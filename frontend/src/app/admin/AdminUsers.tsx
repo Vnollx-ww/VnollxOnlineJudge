@@ -1,4 +1,4 @@
-import { Button, Modal, Field } from '@/components';
+import { Button, Modal, Field, EmptyState } from '@/components';
 import { Users, UserPlus, Search, RefreshCw, Edit3, Trash2, Filter, CheckCircle2, Clock } from 'lucide-react';
 import Select from '@/components/ui/select';
 import Input from '@/components/ui/input';
@@ -111,7 +111,7 @@ const AdminUsers: React.FC = () => {
           </div>
         </div>
 
-        <div className="relative min-h-0 flex-1 overflow-auto">
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-auto">
           {loading ? (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 backdrop-blur-[1px]">
               <RefreshCw className="h-6 w-6 animate-spin text-blue-600" />
@@ -127,14 +127,9 @@ const AdminUsers: React.FC = () => {
                 <th className="px-6 py-4 text-left">操作</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
-              {users.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-16 text-center text-sm font-medium text-gray-400">
-                    暂无用户数据
-                  </td>
-                </tr>
-              ) : users.map((user) => {
+            {users.length > 0 ? (
+              <tbody className="divide-y divide-gray-50">
+                {users.map((user) => {
                 const identity = getIdentityMeta(user.identity);
                 const passPercent = getPassPercent(user);
                 const canOperate = canOperateUser(user);
@@ -200,9 +195,15 @@ const AdminUsers: React.FC = () => {
                     </td>
                   </tr>
                 );
-              })}
-            </tbody>
+                })}
+              </tbody>
+            ) : null}
           </table>
+          {!loading && users.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center">
+              <EmptyState title="暂无用户数据" />
+            </div>
+          ) : null}
         </div>
 
         <div className="border-t border-gray-50 bg-gray-50/30 px-6 py-4">

@@ -1,5 +1,5 @@
 import { Bell, CheckCircle2, Trash2, Eye, RotateCw } from 'lucide-react';
-import { Tag, Button, Empty, Spin } from '@/components';
+import { Tag, Button, EmptyState, LoadingState } from '@/components';
 import PagePagination from '@/components/common/page-pagination';
 import dayjs from 'dayjs';
 import Select from '@/components/ui/select';
@@ -65,7 +65,7 @@ const Notifications: React.FC = () => {
   return (
     <div className="min-h-full w-full p-6" style={{ backgroundColor: 'var(--gemini-bg)' }}>
       <div className="w-full">
-        <div className="gemini-card">
+        <div className="gemini-card flex min-h-[calc(100vh-6rem)] flex-col">
           {/* Header - Gemini 风格 */}
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-4">
@@ -105,12 +105,14 @@ const Notifications: React.FC = () => {
           </div>
 
           {/* List - Gemini 风格 */}
+          <div className="flex min-h-0 flex-1 flex-col">
           {loading ? (
-            <div className="flex justify-center py-12">
-              <Spin spinning />
-            </div>
+            <LoadingState />
           ) : notifications.length === 0 ? (
-            <Empty description={keyword || status ? '没有符合条件的通知' : '暂无通知'} />
+            <EmptyState
+              icon={<Bell className="h-12 w-12" />}
+              title={keyword || status ? '没有符合条件的通知' : '暂无通知'}
+            />
           ) : (
             <div className="flex flex-col gap-2">
               {notifications.map((item) => (
@@ -145,6 +147,7 @@ const Notifications: React.FC = () => {
               ))}
             </div>
           )}
+          </div>
 
           {total > PAGE_SIZE && (
             <PagePagination

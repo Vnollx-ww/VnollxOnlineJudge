@@ -1,6 +1,6 @@
 import Input from '@/components/ui/input';
 import { CalendarDays, Clock, Search, Trophy } from 'lucide-react';
-import { Select, CompetitionStatusBadge, PageSurface, Button, EmptyState } from '@/components';
+import { Select, CompetitionStatusBadge, PageSurface, Button, EmptyState, LoadingState } from '@/components';
 import {
   useCompetitions,
   calculateCompetitionStatus,
@@ -51,7 +51,12 @@ const Competitions: React.FC = () => {
           </>
         }
       >
-        {/* 比赛列表 - Gemini 卡片风格 */}
+        {loading ? (
+          <LoadingState />
+        ) : competitions.length === 0 ? (
+          <EmptyState icon={<Trophy className="h-12 w-12" />} title="暂无比赛数据" />
+        ) : (
+        /* 比赛列表 - Gemini 卡片风格 */
         <ol className="divide-y" style={{ borderColor: 'var(--gemini-border-light)' }}>
           {competitions.map((comp) => {
           const status = calculateStatus(comp.beginTime, comp.endTime);
@@ -96,9 +101,6 @@ const Competitions: React.FC = () => {
           );
           })}
         </ol>
-
-        {competitions.length === 0 && !loading && (
-          <EmptyState icon={<Trophy className="h-12 w-12" />} title="暂无比赛数据" />
         )}
       </PageSurface>
     </div>

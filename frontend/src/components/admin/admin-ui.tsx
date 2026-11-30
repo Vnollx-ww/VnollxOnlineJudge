@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import Button from '../ui/button';
 import PagePagination from '../common/page-pagination';
+import EmptyState from '../common/empty-state';
+import LoadingState from '../common/loading-state';
 
 type Key = string | number;
 
@@ -60,6 +62,7 @@ export function DataTable<T extends Record<string, any>>({
   size = 'middle',
   className = '',
   children,
+  empty,
 }: {
   rows?: T[];
   rowKey?: keyof T | string | ((record: T) => Key);
@@ -68,6 +71,8 @@ export function DataTable<T extends Record<string, any>>({
   size?: 'small' | 'middle' | 'large';
   className?: string;
   children: ReactNode;
+  /** 空数据时展示的内容，默认“暂无数据”。 */
+  empty?: ReactNode;
 }) {
   const columns = ([] as DataTableColumnConfig<T>[]).concat(
     ...(Array.isArray(children) ? children : [children])
@@ -89,12 +94,14 @@ export function DataTable<T extends Record<string, any>>({
       pagination={pagination}
       size={size}
       className={className}
+      empty={empty}
     />
   );
 }
 
 export function Table<T extends Record<string, any>>({ columns, dataSource = [], rowKey, loading = false, pagination = false, size = 'middle', className = '', empty }: TableProps<T>) {
   const isEmpty = !loading && dataSource.length === 0;
+  const isInitialLoading = loading && dataSource.length === 0;
   const current = pagination && pagination.current ? pagination.current : 1;
   const pageSize = pagination && pagination.pageSize ? pagination.pageSize : dataSource.length || 10;
   const total = pagination && pagination.total !== undefined ? pagination.total : dataSource.length;
@@ -135,11 +142,9 @@ export function Table<T extends Record<string, any>>({ columns, dataSource = [],
               ))}
             </tr>
           </thead>
-          {!isEmpty ? (
-            <tbody className={loading && dataSource.length > 0 ? 'opacity-60' : undefined}>
-              {loading && dataSource.length === 0 ? (
-                <tr><td colSpan={columns.length} className="px-6 py-16 text-center text-sm font-medium text-gray-400"><Spin spinning /> 加载中...</td></tr>
-              ) : dataSource.map((record, rowIndex) => (
+          {dataSource.length > 0 ? (
+            <tbody className={loading ? 'opacity-60' : undefined}>
+              {dataSource.map((record, rowIndex) => (
               <tr key={getKey(record, rowIndex)} className="group border-b border-gray-50 transition-colors last:border-b-0 hover:bg-blue-50/20">
                 {columns.map((column, columnIndex) => {
                   const value = column.dataIndex ? record[column.dataIndex] : undefined;
@@ -162,9 +167,14 @@ export function Table<T extends Record<string, any>>({ columns, dataSource = [],
             </tbody>
           ) : null}
         </table>
+        {isInitialLoading ? (
+          <div className="flex flex-1 items-center justify-center">
+            <LoadingState />
+          </div>
+        ) : null}
         {isEmpty ? (
           <div className="flex flex-1 items-center justify-center">
-            {empty ?? <Empty description="暂无数据" />}
+            {empty ?? <EmptyState title="暂无数据" />}
           </div>
         ) : null}
         {loading && dataSource.length > 0 ? (
@@ -194,9 +204,9 @@ export function Tag({ color = 'default', closable = false, onClose, children, cl
   return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${tagColorMap[color] || tagColorMap.default} ${className}`} style={style}>{children}{closable ? <button type="button" onClick={onClose} className="rounded-full hover:bg-black/5"><X className="h-3 w-3" /></button> : null}</span>;
 }
 
-export function Spin({ spinning, children }: { spinning?: boolean; children?: ReactNode }) {
+export function Spin({ spinning, children, className = '' }: { spinning?: boolean; children?: ReactNode; className?: string }) {
   if (!children) return <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-blue-500 border-t-transparent align-middle" />;
-  return <div className="relative">{children}{spinning ? <div className="absolute inset-0 grid place-items-center rounded-2xl bg-white/70 backdrop-blur-sm"><Spin spinning /></div> : null}</div>;
+  return <div className={`relative ${className}`}>{children}{spinning ? <div className="absolute inset-0 grid place-items-center rounded-2xl bg-white/70 backdrop-blur-sm"><Spin spinning /></div> : null}</div>;
 }
 
 export function Card({ title, size: _size, className = '', children }: { title?: ReactNode; size?: string; className?: string; children?: ReactNode }) {
@@ -370,8 +380,8 @@ export function FilePicker({ children, accept, disabled, multiple = false, onFil
   );
 }
 function ListRoot({ dataSource = [], renderItem, loading = false, locale }: { dataSource?: any[]; renderItem?: (item: any, index: number) => ReactNode; loading?: boolean; locale?: { emptyText?: ReactNode } }) {
-  if (loading) return <div className="rounded-2xl border border-slate-100 bg-white p-6 text-center text-sm text-slate-500"><Spin spinning /> 加载中...</div>;
-  if (dataSource.length === 0) return <>{locale?.emptyText ?? <Empty description="暂无数据" />}</>;
+  if (loading) return <div className="rounded-2xl border border-slate-100 bg-white"><LoadingState /></div>;
+  if (dataSource.length === 0) return <>{locale?.emptyText ?? <EmptyState title="暂无数据" />}</>;
   return <div className="space-y-2">{dataSource.map((item, index) => <div key={index}>{renderItem?.(item, index)}</div>)}</div>;
 }
 function ListItem({ children, actions }: { children?: ReactNode; actions?: ReactNode[] }) { return <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-white p-3"><div className="min-w-0 flex-1">{children}</div>{actions?.length ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}</div>; }

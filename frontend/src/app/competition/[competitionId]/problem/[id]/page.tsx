@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
-import { Card, Table, Tag, Avatar, Modal, Button, Space, Spin, Divider, Popconfirm, Drawer } from '@/components';
+import { Card, Table, Tag, Avatar, Modal, Button, Space, Spin, Divider, Popconfirm, Drawer, LoadingState } from '@/components';
 import { JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badge';
 import PagePagination from '@/components/common/page-pagination';
 import { ArrowLeft, MessageSquare, History, Minimize2, Copy, Trophy, CheckCircle2 } from 'lucide-react';
@@ -691,7 +691,7 @@ const CompetitionProblemDetail: React.FC = () => {
             <Divider />
             <div className="flex-auto overflow-auto">
               {commentLoading ? (
-                <Spin spinning />
+                <LoadingState />
               ) : comments.length ? (
                 renderComments(comments)
               ) : (

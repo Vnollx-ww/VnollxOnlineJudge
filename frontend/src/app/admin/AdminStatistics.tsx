@@ -1,4 +1,4 @@
-import { Card, Spin, Progress, Statistic, Button, DataTable, DataColumn, Grid } from '@/components';
+import { Card, Spin, Progress, Statistic, Button, DataTable, DataColumn, Grid, EmptyState } from '@/components';
 import {
   PieChart,
   Pie,
@@ -90,16 +90,10 @@ const AdminStatistics: React.FC = () => {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6">
           {activeTab === 'error' && (
             <>
-                <div className="flex justify-end mb-4">
-                  <RefreshCw
-                    className="w-5 h-5 cursor-pointer hover:opacity-70"
-                    onClick={loadErrorPatterns}
-                  />
-                </div>
-                <Spin spinning={loadingError}>
+                <Spin spinning={loadingError} className="flex min-h-0 flex-1 flex-col">
                   {errorPatterns.length > 0 && (
                     <div className="mb-6" style={{ height: 320 }}>
                       <ResponsiveContainer width="100%" height="100%">
@@ -130,7 +124,7 @@ const AdminStatistics: React.FC = () => {
                       </ResponsiveContainer>
                     </div>
                   )}
-                  <DataTable<ErrorPatternStat> rowKey="status" rows={errorPatterns} pagination={false} size="middle">
+                  <DataTable<ErrorPatternStat> rowKey="status" rows={errorPatterns} pagination={false} size="middle" empty={<EmptyState title="暂无提交记录" />}>
                     <DataColumn<ErrorPatternStat> header="判题状态" cell={(pattern) => pattern.status || '(空)'} />
                     <DataColumn<ErrorPatternStat> header="提交数" width={120} cell={(pattern) => pattern.count || 0} />
                     <DataColumn<ErrorPatternStat>
@@ -142,11 +136,6 @@ const AdminStatistics: React.FC = () => {
                       }}
                     />
                   </DataTable>
-                  {!loadingError && errorPatterns.length === 0 && (
-                    <div className="text-center py-8" style={{ color: 'var(--gemini-text-secondary)' }}>
-                      暂无提交记录
-                    </div>
-                  )}
                 </Spin>
             </>
           )}
@@ -166,12 +155,8 @@ const AdminStatistics: React.FC = () => {
                       ]}
                       style={{ width: 140 }}
                     />
-                    <RefreshCw
-                      className="w-5 h-5 cursor-pointer hover:opacity-70"
-                      onClick={loadPlatformStats}
-                    />
                   </div>
-                  <Spin spinning={loadingPlatform}>
+                  <Spin spinning={loadingPlatform} className="flex min-h-0 flex-1 flex-col">
                     {platformStats && (
                       <>
                         <div className="mb-6 grid gap-4 sm:grid-cols-2 md:grid-cols-4">
@@ -237,8 +222,8 @@ const AdminStatistics: React.FC = () => {
                                   </ResponsiveContainer>
                                 </div>
                               ) : (
-                                <div className="py-8 text-center" style={{ color: 'var(--gemini-text-secondary)' }}>
-                                  该时段暂无提交数据
+                                <div className="flex items-center justify-center" style={{ height: 280 }}>
+                                  <EmptyState title="该时段暂无提交数据" />
                                 </div>
                               )}
                             </Card>
@@ -275,8 +260,8 @@ const AdminStatistics: React.FC = () => {
                                   </ResponsiveContainer>
                                 </div>
                               ) : (
-                                <div className="py-8 text-center" style={{ color: 'var(--gemini-text-secondary)' }}>
-                                  暂无语言分布数据
+                                <div className="flex items-center justify-center" style={{ height: 280 }}>
+                                  <EmptyState title="暂无语言分布数据" />
                                 </div>
                               )}
                             </Card>
@@ -312,8 +297,8 @@ const AdminStatistics: React.FC = () => {
                                   </ResponsiveContainer>
                                 </div>
                               ) : (
-                                <div className="py-8 text-center" style={{ color: 'var(--gemini-text-secondary)' }}>
-                                  该时段暂无提交数据
+                                <div className="flex items-center justify-center" style={{ height: 280 }}>
+                                  <EmptyState title="该时段暂无提交数据" />
                                 </div>
                               )}
                             </Card>
@@ -346,8 +331,8 @@ const AdminStatistics: React.FC = () => {
                                   </ResponsiveContainer>
                                 </div>
                               ) : (
-                                <div className="py-8 text-center" style={{ color: 'var(--gemini-text-secondary)' }}>
-                                  暂无语言分布数据
+                                <div className="flex items-center justify-center" style={{ height: 280 }}>
+                                  <EmptyState title="暂无语言分布数据" />
                                 </div>
                               )}
                             </Card>
@@ -375,9 +360,7 @@ const AdminStatistics: React.FC = () => {
                       </>
                     )}
                     {!loadingPlatform && !platformStats && (
-                      <div className="text-center py-8" style={{ color: 'var(--gemini-text-secondary)' }}>
-                        加载失败或暂无数据
-                      </div>
+                      <EmptyState title="加载失败或暂无数据" />
                     )}
                   </Spin>
                 </div>
@@ -411,9 +394,8 @@ const AdminStatistics: React.FC = () => {
                   <Button type="primary" onClick={loadLearningAnalytics} loading={loadingLearning}>
                     查询
                   </Button>
-                  <RefreshCw className="w-5 h-5 cursor-pointer hover:opacity-70" onClick={loadLearningAnalytics} />
                 </div>
-                <Spin spinning={loadingLearning}>
+                <Spin spinning={loadingLearning} className="flex min-h-0 flex-1 flex-col">
                   {learningData && (
                     <>
                       <Grid columns={2} mediumColumns={4} className="mb-4">

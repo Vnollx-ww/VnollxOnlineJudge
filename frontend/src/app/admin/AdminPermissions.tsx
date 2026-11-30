@@ -1,4 +1,4 @@
-import { Button, Modal, Tag, Spin, Descriptions, Divider, Empty, DataTable, DataColumn } from '@/components';
+import { Button, Modal, Tag, Spin, Descriptions, Divider, EmptyState, DataTable, DataColumn } from '@/components';
 import { RefreshCw, Users, Shield, Key, Plus, Trash2, RotateCw } from 'lucide-react';
 import Select from '@/components/ui/select';
 import PermissionGuard from '@/components/common/permission-guard';
@@ -171,7 +171,7 @@ const AdminPermissions: React.FC = () => {
                     ))}
                   </div>
                 ) : (
-                  <Empty description="暂无角色" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                  <EmptyState title="暂无角色" />
                 )}
               </div>
 
@@ -188,7 +188,7 @@ const AdminPermissions: React.FC = () => {
                     ))}
                   </div>
                 ) : (
-                  <Empty description="暂无权限" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                  <EmptyState title="暂无权限" />
                 )}
               </div>
             </div>

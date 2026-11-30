@@ -6,7 +6,7 @@ import {
   Checkbox,
   Tag,
   List,
-  Empty,
+  EmptyState,
   Field,
   DataTable,
   DataColumn,
@@ -441,10 +441,8 @@ const AdminCompetitions: React.FC = () => {
                 正在加载队伍...
               </div>
             ) : competitionTeams.length === 0 ? (
-              <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-dashed" style={{ borderColor: 'var(--gemini-border-light)', color: 'var(--gemini-text-tertiary)' }}>
-                <Users className="mb-2 h-8 w-8 opacity-50" />
-                <div className="text-sm">暂无队伍</div>
-                <div className="mt-1 text-xs">可以通过 Excel 导入或手动添加队伍</div>
+              <div className="flex h-36 items-center justify-center rounded-xl border border-dashed" style={{ borderColor: 'var(--gemini-border-light)' }}>
+                <EmptyState icon={<Users className="h-12 w-12" />} title="暂无队伍" description="可以通过 Excel 导入或手动添加队伍" />
               </div>
             ) : (
               <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
@@ -616,7 +614,7 @@ const AdminCompetitions: React.FC = () => {
         <List
           dataSource={competitionProblems}
           loading={loading}
-          locale={{ emptyText: <Empty description="暂无题目" /> }}
+          locale={{ emptyText: <EmptyState title="暂无题目" /> }}
           renderItem={(problem, index) => (
             <List.Item
               actions={[
@@ -692,7 +690,7 @@ const AdminCompetitions: React.FC = () => {
           }}
         >
           {availableProblems.length === 0 ? (
-            <Empty description="没有可添加的题目" />
+            <EmptyState title="没有可添加的题目" />
           ) : (
             <Checkbox.Group
               value={selectedProblems}

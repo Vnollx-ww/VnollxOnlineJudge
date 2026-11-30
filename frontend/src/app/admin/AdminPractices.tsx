@@ -5,7 +5,7 @@ import {
   Checkbox,
   Tag,
   List,
-  Empty,
+  EmptyState,
   Field,
   DataTable,
   DataColumn,
@@ -225,7 +225,7 @@ const AdminPractices: React.FC = () => {
         <List
           dataSource={practiceProblems}
           loading={loading}
-          locale={{ emptyText: <Empty description="暂无题目" /> }}
+          locale={{ emptyText: <EmptyState title="暂无题目" /> }}
           renderItem={(problem) => (
             <List.Item
               actions={[
@@ -279,7 +279,7 @@ const AdminPractices: React.FC = () => {
           }}
         >
           {availableProblems.length === 0 ? (
-            <Empty description="没有可添加的题目" />
+            <EmptyState title="没有可添加的题目" />
           ) : (
             <Checkbox.Group
               value={selectedProblems}

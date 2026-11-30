@@ -118,6 +118,10 @@ export type { PageSurfaceProps } from './common/page-surface';
 export { default as EmptyState } from './common/empty-state';
 export type { EmptyStateProps } from './common/empty-state';
 
+// Loading State (统一的页面/列表加载态)
+export { default as LoadingState } from './common/loading-state';
+export type { LoadingStateProps } from './common/loading-state';
+
 // Submission Code Block (SyntaxHighlighter + 复制按钮)
 export { default as SubmissionCodeBlock } from './editor/submission-code-block';
 export type { SubmissionCodeBlockProps } from './editor/submission-code-block';

@@ -1,6 +1,6 @@
 import Input from '@/components/ui/input';
 import { BookOpen, CalendarDays, FileText, Search } from 'lucide-react';
-import { Select, PageSurface, Tag, Progress, EmptyState } from '@/components';
+import { Select, PageSurface, Tag, Progress, EmptyState, LoadingState } from '@/components';
 import { usePractices } from '@/hooks/practice/usePractices';
 
 const Practices: React.FC = () => {
@@ -44,6 +44,11 @@ const Practices: React.FC = () => {
           </>
         }
       >
+        {loading ? (
+          <LoadingState />
+        ) : practices.length === 0 ? (
+          <EmptyState icon={<BookOpen className="h-12 w-12" />} title="暂无练习数据" />
+        ) : (
         <ol className="divide-y" style={{ borderColor: 'var(--gemini-border-light)' }}>
           {practices.map((practice) => {
           const progress = calculateProgress(practice.solvedCount, practice.problemCount);
@@ -98,9 +103,6 @@ const Practices: React.FC = () => {
           );
           })}
         </ol>
-
-        {practices.length === 0 && !loading && (
-          <EmptyState icon={<BookOpen className="h-12 w-12" />} title="暂无练习数据" />
         )}
       </PageSurface>
     </div>
