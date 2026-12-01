@@ -349,9 +349,9 @@ def upload_frontend_assets_to_cos() -> None:
     env_text = ENV_PATH.read_text(encoding="utf-8", errors="ignore")
     if "COS_SECRET_ID=" not in env_text or "COS_SECRET_KEY=" not in env_text:
         return
-    log.doing("上传前端静态资源到 COS")
-    run([sys.executable, str(uploader)], cwd=ROOT)
-    log.ok("前端静态资源已上传 COS")
+    log.doing("上传前端静态资源到 COS（增量，并清理 7 天前的旧文件）")
+    run([sys.executable, str(uploader), "--prune"], cwd=ROOT)
+    log.ok("前端静态资源已同步 COS")
 
 
 def build_frontend_dist() -> None:

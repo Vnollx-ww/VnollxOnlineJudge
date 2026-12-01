@@ -4,9 +4,11 @@
 index.html 仍然由服务器提供；静态资源走对象存储，避免占用服务器公网带宽。
 
 用法：
-  python scripts/运维脚本/upload-frontend-cos.py           # 上传 dist/assets
-  python scripts/运维脚本/upload-frontend-cos.py --cors    # 上传并配置存储桶 CORS
-  python scripts/运维脚本/upload-frontend-cos.py --verify  # 上传后匿名校验对象可读
+  python scripts/运维脚本/upload-frontend-cos.py                   # 增量上传（只传新增文件）
+  python scripts/运维脚本/upload-frontend-cos.py --cors            # 同时配置存储桶 CORS（一次即可）
+  python scripts/运维脚本/upload-frontend-cos.py --verify          # 上传后匿名校验对象可读
+  python scripts/运维脚本/upload-frontend-cos.py --prune           # 删除 7 天前且当前构建不再引用的旧 assets
+  python scripts/运维脚本/upload-frontend-cos.py --prune --prune-days 30
 
 配置读取 scripts/生产发布/.env（该文件已被 *.env 规则忽略，不会提交）：
   COS_BUCKET=...
@@ -26,7 +28,9 @@ import mimetypes
 import sys
 import time
 import urllib.parse
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -197,6 +201,88 @@ def configure_cors(session: requests.Session, cfg: dict[str, str]) -> None:
     print("CORS 已配置（GET/HEAD，允许任意来源）")
 
 
+def _child_text(element: ET.Element, name: str) -> str:
+    for child in element:
+        if child.tag.split("}")[-1] == name:
+            return child.text or ""
+    return ""
+
+
+def list_remote_objects(session: requests.Session, cfg: dict[str, str]) -> dict[str, tuple[int, str]]:
+    """列出桶内全部对象：key -> (size, last_modified)。用于增量上传与旧文件清理。"""
+    remote: dict[str, tuple[int, str]] = {}
+    marker = ""
+    while True:
+        params = {"max-keys": "1000"}
+        if marker:
+            params["marker"] = marker
+        query = "&".join(
+            f"{urllib.parse.quote(k, safe='')}={urllib.parse.quote(v, safe='')}"
+            for k, v in sorted(params.items())
+        )
+        url = f"{cfg['base_url']}/?{query}"
+        headers = {
+            "Host": cfg["host"],
+            "Authorization": authorization(cfg, "GET", "/", params),
+        }
+        response = session.get(url, headers=headers, timeout=30)
+        if response.status_code != 200:
+            raise RuntimeError(f"列举 COS 对象失败: HTTP {response.status_code} {response.text[:200]}")
+        root = ET.fromstring(response.content)
+        for element in root:
+            if element.tag.split("}")[-1] != "Contents":
+                continue
+            key = _child_text(element, "Key")
+            if key:
+                remote[key] = (int(_child_text(element, "Size") or 0), _child_text(element, "LastModified"))
+        truncated = _child_text(root, "IsTruncated").lower() == "true"
+        if not truncated:
+            break
+        marker = _child_text(root, "NextMarker")
+        if not marker:
+            break
+    return remote
+
+
+def delete_object(session: requests.Session, cfg: dict[str, str], key: str) -> None:
+    path = "/" + key
+    url = f"{cfg['base_url']}{urllib.parse.quote(path, safe='/')}"
+    headers = {
+        "Host": cfg["host"],
+        "Authorization": authorization(cfg, "DELETE", path, {}),
+    }
+    response = session.delete(url, headers=headers, timeout=30)
+    if response.status_code not in (200, 204):
+        raise RuntimeError(f"删除失败 {key}: HTTP {response.status_code} {response.text[:200]}")
+
+
+def prune_old_assets(
+    session: requests.Session,
+    cfg: dict[str, str],
+    remote: dict[str, tuple[int, str]],
+    current_keys: set[str],
+    days: int,
+) -> None:
+    """删除当前构建已不再引用、且超过保留期的旧 assets 文件。"""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    removed = 0
+    for key, (_, last_modified) in remote.items():
+        if not key.startswith("assets/") or key in current_keys or not last_modified:
+            continue
+        try:
+            stamp = datetime.strptime(last_modified, "%Y-%m-%dT%H:%M:%S.%fZ")
+        except ValueError:
+            try:
+                stamp = datetime.strptime(last_modified, "%Y-%m-%dT%H:%M:%SZ")
+            except ValueError:
+                continue
+        if stamp.replace(tzinfo=timezone.utc) >= cutoff:
+            continue
+        delete_object(session, cfg, key)
+        removed += 1
+    print(f"清理旧文件：删除 {removed} 个（保留最近 {days} 天）")
+
+
 def verify(session: requests.Session, cfg: dict[str, str]) -> None:
     sample = next((p for p in sorted((DIST_DIR / "assets").rglob("*.js")) if p.is_file()), None)
     if sample is None:
@@ -219,6 +305,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="上传前端静态资源到腾讯云 COS")
     parser.add_argument("--cors", action="store_true", help="同时配置存储桶 CORS")
     parser.add_argument("--verify", action="store_true", help="上传后匿名校验对象可读")
+    parser.add_argument("--prune", action="store_true", help="删除当前构建不再引用且超过保留期的旧 assets")
+    parser.add_argument("--prune-days", type=int, default=7, help="旧文件保留天数（默认 7）")
     args = parser.parse_args()
 
     if not (DIST_DIR / "assets").is_dir():
@@ -231,27 +319,48 @@ def main() -> int:
     )
     if not files:
         raise SystemExit(f"{DIST_DIR} 中没有可上传的文件")
-    print(f"准备上传 {len(files)} 个文件 -> {cfg['host']}")
 
-    uploaded = 0
-    total_bytes = 0
     with requests.Session() as session:
         if args.cors:
             configure_cors(session, cfg)
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            futures = {
-                pool.submit(upload_one, session, cfg, local, local.relative_to(DIST_DIR).as_posix()): local
-                for local in files
-            }
-            for future in as_completed(futures):
-                total_bytes += future.result()
-                uploaded += 1
-                if uploaded % 20 == 0 or uploaded == len(files):
-                    print(f"  已上传 {uploaded}/{len(files)}")
+
+        remote = list_remote_objects(session, cfg)
+        # assets/ 下的文件名带内容 hash：COS 上已存在即内容相同，可以跳过；
+        # 桶根的公开文件（如 oj-cover.jpg）文件名不带 hash，每次都覆盖上传。
+        to_upload: list[tuple[Path, str]] = []
+        for local in files:
+            rel = local.relative_to(DIST_DIR).as_posix()
+            if rel not in remote or not rel.startswith("assets/"):
+                to_upload.append((local, rel))
+        skipped = len(files) - len(to_upload)
+        print(f"共 {len(files)} 个文件：需上传 {len(to_upload)} 个，已存在跳过 {skipped} 个 -> {cfg['host']}")
+
+        uploaded = 0
+        total_bytes = 0
+        if to_upload:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                futures = {
+                    pool.submit(upload_one, session, cfg, local, rel): rel
+                    for local, rel in to_upload
+                }
+                for future in as_completed(futures):
+                    total_bytes += future.result()
+                    uploaded += 1
+                    if uploaded % 20 == 0 or uploaded == len(to_upload):
+                        print(f"  已上传 {uploaded}/{len(to_upload)}")
+        else:
+            print("  没有需要上传的新文件")
+
         if args.verify:
             verify(session, cfg)
+        if args.prune:
+            prune_old_assets(
+                session, cfg, remote,
+                {local.relative_to(DIST_DIR).as_posix() for local in files},
+                args.prune_days,
+            )
 
-    print(f"完成：{uploaded} 个文件，共 {total_bytes / 1024 / 1024:.2f} MB")
+    print(f"完成：上传 {uploaded} 个文件，共 {total_bytes / 1024 / 1024:.2f} MB")
     return 0
 
 
