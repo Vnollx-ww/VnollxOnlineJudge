@@ -1,26 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
-import katex from 'katex';
-import { commentApi, fetchDictWithCache, judgeApi, problemApi, readCachedDict, submissionApi } from '@/lib';
+import { judgeApi, problemApi } from '@/lib';
 import { copyTextToClipboard } from '@/utils/clipboard';
 import { getUserInfo, isAuthenticated } from '@/utils/auth';
 import { useJudgeWebSocket } from '@/hooks/judge/useJudgeWebSocket';
 import { mapJudgeStatusToVariant } from '@/components/editor/workbench-result';
 import type { WorkbenchResultData } from '@/components/editor/workbench-result';
-import type { OnlineIdeSettings } from '@/components/editor/online-ide-toolbar';
-import type { ApiResponse, JudgeMessage } from '@/types';
+import type { JudgeMessage } from '@/types';
+import type { ProblemExampleItem } from '@/types/problem';
+import { useMarkdownRenderer } from '@/hooks/problem/useMarkdownRenderer';
+import { useSubmitLanguages, getLanguageTemplate } from '@/hooks/problem/useSubmitLanguages';
+import { useProblemEditorSettings } from '@/hooks/problem/useProblemEditorSettings';
+import { useProblemExampleInput } from '@/hooks/problem/useProblemExampleInput';
+import { useProblemComments } from '@/hooks/problem/useProblemComments';
+import { useMySubmissionsDrawer } from '@/hooks/problem/useMySubmissionsDrawer';
 
-marked.setOptions({ gfm: true, breaks: true });
-
-export interface ProblemExampleItem {
-  id?: number;
-  input: string;
-  output: string;
-  sortOrder?: number;
-}
+export type { ProblemExampleItem } from '@/types/problem';
+export { MY_SUBMISSIONS_PAGE_SIZE } from '@/hooks/problem/useMySubmissionsDrawer';
 
 export interface Problem {
   id: number;
@@ -38,102 +35,26 @@ export interface Problem {
   judgeMode?: string;
 }
 
-export interface Comment {
-  id: number;
-  userId: number;
-  username: string;
-  userAvatar?: string;
-  content: string;
-  createTime: string;
-  parentId?: number;
-  parentUsername?: string;
-  subcommentList?: Comment[];
-  children?: Comment[];
-}
-
-export interface Submission {
-  id: number;
-  problemId: number;
-  problemName?: string;
-  userName: string;
-  language: string;
-  status: string;
-  createTime: string;
-  time?: number | null;
-  memory?: number | null;
-  code?: string;
-  passCount?: number | null;
-  testCount?: number | null;
-}
-
-export interface LanguageOption {
-  label: string;
-  value: string;
-  template: string;
-}
-
-interface DictData {
-  dictLabel: string;
-  dictValue: string;
-}
-
-const languageTemplates: Record<string, string> = {
-  cpp: `#include <bits/stdc++.h>
-using namespace std;
-
-int main() {
-
-    // 请在此处编写你的代码
-
-    return 0;
-}
-`,
-  python: `# 请在此处编写你的代码
-def main():
-    pass
-
-if __name__ == "__main__":
-    main()
-`,
-  java: `import java.io.*;
-import java.util.*;
-
-public class Main {
-    public static void main(String[] args) throws Exception {
-        // 请在此处编写你的代码
-    }
-}
-`,
-};
-
-const getLanguageTemplate = (language: string) =>
-  languageTemplates[language] ||
-  languageTemplates[language.toLowerCase()] || '';
-
-const buildSubmitLanguageOptions = (data?: DictData[]) => {
-  const options = (data || [])
-    .map((item) => {
-      const value = item.dictValue || item.dictLabel;
-      const template = getLanguageTemplate(value);
-      return { label: item.dictLabel, value, template };
-    })
-    .filter((item) => item.label && item.value);
-  return options;
-};
-
-export const MY_SUBMISSIONS_PAGE_SIZE = 10;
-
 export const useProblemDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [loading, setLoading] = useState(true);
   const [tags, setTags] = useState<string[]>([]);
-  const [language, setLanguage] = useState('');
   const [code, setCode] = useState('');
-  const [submitLanguageOptions, setSubmitLanguageOptions] = useState<LanguageOption[]>([]);
+  // 按题目缓存用户选择的语言，刷新后不再回退到字典第一项
+  const languageStorageKey = id ? `oj:language:problem:${id}` : undefined;
+  const { language, setLanguage, languageOptions: submitLanguageOptions } = useSubmitLanguages(languageStorageKey);
+  const { renderMarkdown } = useMarkdownRenderer();
+  const {
+    ideSettings,
+    setIdeSettings,
+    isEditorFullscreen,
+    setIsEditorFullscreen,
+    toggleEditorFullscreen,
+    editorOptions,
+  } = useProblemEditorSettings();
 
   const getCodeCacheKey = useCallback((problemId: string, lang: string) => {
     return `problem_code_${problemId}_${lang}`;
@@ -166,58 +87,56 @@ export const useProblemDetail = () => {
 
   const [runResult, setRunResult] = useState<WorkbenchResultData | null>(null);
   const [codeLoading, setCodeLoading] = useState({ test: false, submit: false });
-  const [comments, setComments] = useState<Comment[]>([]);
-  const [commentLoading, setCommentLoading] = useState(false);
-  const [commentContent, setCommentContent] = useState('');
-  const [replyTarget, setReplyTarget] = useState<Comment | null>(null);
-  const [commentSubmitting, setCommentSubmitting] = useState(false);
   const currentSnowflakeIdRef = useRef<string | null>(null);
   const pendingJudgeMessagesRef = useRef<Record<string, JudgeMessage[]>>({});
-  const [isEditorFullscreen, setIsEditorFullscreen] = useState(false);
-  const [ideSettings, setIdeSettings] = useState<OnlineIdeSettings>({ fontSize: 14, wordWrap: true, theme: 'light' });
-  const [highlightedCommentId, setHighlightedCommentId] = useState<number | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
-  const commentRefs = useRef<Record<number, HTMLDivElement | null>>({});
-  const [exampleInputs, setExampleInputs] = useState<Record<number, string>>({});
-  const [activeExampleTab, setActiveExampleTab] = useState(0);
-  const [modifiedExamples, setModifiedExamples] = useState<Record<number, boolean>>({});
   const [activeBottomTab, setActiveBottomTab] = useState<'result' | 'input'>('result');
-  const [commentsOpen, setCommentsOpen] = useState(false);
-  const [mySubmissionsOpen, setMySubmissionsOpen] = useState(false);
-  const [mySubmissions, setMySubmissions] = useState<Submission[]>([]);
-  const [mySubmissionsLoading, setMySubmissionsLoading] = useState(false);
-  const [mySubmissionsPage, setMySubmissionsPage] = useState(1);
-  const [mySubmissionsTotal, setMySubmissionsTotal] = useState(0);
-  const [currentSubmission, setCurrentSubmission] = useState<Submission | null>(null);
   const optimisticCountedSubmissionsRef = useRef<Set<string>>(new Set());
   const userInfo = getUserInfo();
-  const mySubmissionsPageSize = MY_SUBMISSIONS_PAGE_SIZE;
 
-  const editorOptions = useMemo(
-    () => ({
-      fontSize: ideSettings.fontSize,
-      wordWrap: ideSettings.wordWrap ? 'on' : 'off',
-    }),
-    [ideSettings],
-  );
+  const {
+    exampleInputs,
+    activeExampleTab,
+    setActiveExampleTab,
+    modifiedExamples,
+    currentExample,
+    currentTestInput,
+    matchedExample,
+    isCustomTest,
+    handleTestInputChange,
+    loadExampleInput,
+  } = useProblemExampleInput(problem?.examples, problem?.id);
 
-  const toggleEditorFullscreen = useCallback(() => {
-    if (!isEditorFullscreen) {
-      document.documentElement.requestFullscreen();
-      setIsEditorFullscreen(true);
-    } else {
-      document.exitFullscreen();
-      setIsEditorFullscreen(false);
-    }
-  }, [isEditorFullscreen]);
+  const {
+    comments,
+    commentLoading,
+    commentContent,
+    setCommentContent,
+    replyTarget,
+    setReplyTarget,
+    commentSubmitting,
+    commentsOpen,
+    setCommentsOpen,
+    highlightedCommentId,
+    commentRefs,
+    handleSubmitComment,
+    handleDeleteComment,
+  } = useProblemComments({ problemId: id, userId: userInfo?.id, autoLoad: isAuthenticated() });
 
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      if (!document.fullscreenElement) setIsEditorFullscreen(false);
-    };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
+  const {
+    mySubmissionsOpen,
+    setMySubmissionsOpen,
+    mySubmissions,
+    mySubmissionsLoading,
+    mySubmissionsPage,
+    setMySubmissionsPage,
+    mySubmissionsTotal,
+    mySubmissionsPageSize,
+    currentSubmission,
+    setCurrentSubmission,
+    openMySubmissions,
+    loadMySubmissions,
+  } = useMySubmissionsDrawer({ problemId: problem?.id, userId: userInfo?.id, competitionId: 0 });
 
   useEffect(() => {
     const handleSyncCode = (event: CustomEvent<{ code: string; language: string }>) => {
@@ -234,7 +153,7 @@ export const useProblemDetail = () => {
     };
     window.addEventListener('sync-code-to-editor', handleSyncCode as EventListener);
     return () => window.removeEventListener('sync-code-to-editor', handleSyncCode as EventListener);
-  }, [language]);
+  }, [language, setLanguage]);
 
   const applyJudgeMessage = useCallback((msg: JudgeMessage) => {
     const status = msg.status || '未知状态';
@@ -304,51 +223,12 @@ export const useProblemDetail = () => {
 
   useJudgeWebSocket(handleWebSocketMessage);
 
-  const renderLatex = useCallback((text: string): string => {
-    text = text.replace(/\$\$([\s\S]+?)\$\$/g, (match, formula) => {
-      try {
-        return katex.renderToString(formula.trim(), { displayMode: true, throwOnError: false });
-      } catch {
-        return match;
-      }
-    });
-    text = text.replace(/\$([^$\n]+?)\$/g, (match, formula) => {
-      try {
-        return katex.renderToString(formula.trim(), { displayMode: false, throwOnError: false });
-      } catch {
-        return match;
-      }
-    });
-    return text;
-  }, []);
-
-  const renderMarkdown = useCallback(
-    (content: string, fallback = '暂无内容') => {
-      const raw = content && content.trim() ? content : fallback;
-      const withLatex = renderLatex(raw);
-      const html = marked.parse(withLatex) as string;
-      return DOMPurify.sanitize(html, {
-        ALLOWED_TAGS: [
-          'p', 'br', 'strong', 'em', 'u', 's', 'del', 'code', 'pre',
-          'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-          'ul', 'ol', 'li', 'blockquote',
-          'a', 'img', 'hr',
-          'table', 'thead', 'tbody', 'tr', 'th', 'td',
-          'div', 'span',
-        ],
-        ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'class', 'id', 'style'],
-        ALLOW_DATA_ATTR: false,
-      });
-    },
-    [renderLatex],
-  );
-
   const loadProblem = async () => {
     setLoading(true);
     try {
-      const data = (await problemApi.get<Problem>(id)) as ApiResponse<Problem>;
+      const data = await problemApi.get<Problem>(id);
       if (data.code === 200) setProblem(data.data);
-      else toast.error((data as any).msg || '加载题目失败');
+      else toast.error(data.msg || '加载题目失败');
     } catch {
       toast.error('加载题目失败');
     } finally {
@@ -358,83 +238,11 @@ export const useProblemDetail = () => {
 
   const loadTags = async (problemId: number) => {
     try {
-      const data = (await problemApi.tags<string[]>(problemId)) as ApiResponse<string[]>;
+      const data = await problemApi.tags<string[]>(problemId);
       if (data.code === 200) setTags(data.data || []);
     } catch (error) {
       console.warn('加载标签失败:', error);
     }
-  };
-
-  const formatComments = (list: Comment[] = []): Comment[] =>
-    list.map((item) => ({ ...item, children: formatComments(item.subcommentList || []) }));
-
-  const normalizeComment = (comment: Comment): Comment => ({
-    ...comment,
-    children: formatComments(comment.subcommentList || comment.children || []),
-  });
-
-  const addCommentToTree = (list: Comment[], comment: Comment): Comment[] => {
-    const nextComment = normalizeComment(comment);
-    if (!nextComment.parentId) return [nextComment, ...list];
-    return list.map((item) => {
-      if (item.id === nextComment.parentId) {
-        return { ...item, children: [nextComment, ...(item.children || [])] };
-      }
-      return { ...item, children: addCommentToTree(item.children || [], nextComment) };
-    });
-  };
-
-  const removeCommentFromTree = (list: Comment[], commentId: number): Comment[] =>
-    list
-      .filter((item) => item.id !== commentId)
-      .map((item) => ({ ...item, children: removeCommentFromTree(item.children || [], commentId) }));
-
-  const loadComments = async (problemId: number) => {
-    setCommentLoading(true);
-    try {
-      const data = (await commentApi.list<Comment[]>(problemId)) as ApiResponse<Comment[]>;
-      if (data.code === 200) setComments(formatComments(data.data || []));
-    } catch {
-      toast.error('加载评论失败');
-    } finally {
-      setCommentLoading(false);
-    }
-  };
-
-  const loadMySubmissions = async (page = 1) => {
-    if (!problem?.id || !userInfo?.id) {
-      setMySubmissions([]);
-      setMySubmissionsTotal(0);
-      return;
-    }
-    setMySubmissionsLoading(true);
-    try {
-      const params = {
-        pageNum: String(page),
-        pageSize: String(mySubmissionsPageSize),
-        competitionId: '0',
-        userId: String(userInfo.id),
-        keyword: String(problem.id),
-      };
-      const data = (await submissionApi.list<Submission[]>(params)) as ApiResponse<Submission[]>;
-      if (data.code === 200) setMySubmissions(data.data || []);
-      const countData = (await submissionApi.count({
-        competitionId: params.competitionId,
-        userId: params.userId,
-        keyword: params.keyword,
-      })) as ApiResponse<number>;
-      if (countData.code === 200) setMySubmissionsTotal(countData.data || 0);
-    } catch {
-      toast.error('加载本题提交记录失败');
-    } finally {
-      setMySubmissionsLoading(false);
-    }
-  };
-
-  const openMySubmissions = () => {
-    setMySubmissionsOpen(true);
-    setMySubmissionsPage(1);
-    loadMySubmissions(1);
   };
 
   useEffect(() => {
@@ -443,30 +251,15 @@ export const useProblemDetail = () => {
       navigate('/');
       return;
     }
-    // 题目主体、标签、评论三路接口并行触发：tags/comments 仅需 problemId（即 URL id），
+    // 题目主体与标签两路接口并行触发：tags 仅需 problemId（即 URL id），
     // 不必等 loadProblem 回来再串行发请求
     loadProblem();
     const problemId = Number(id);
     if (!Number.isNaN(problemId) && problemId > 0) {
       loadTags(problemId);
-      loadComments(problemId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, navigate]);
-
-  useEffect(() => {
-    const commentId = searchParams.get('commentId');
-    if (commentId && comments.length > 0 && !commentLoading) {
-      const targetId = Number(commentId);
-      setHighlightedCommentId(targetId);
-      setTimeout(() => {
-        const targetElement = commentRefs.current[targetId];
-        if (targetElement) targetElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 300);
-      const timer = setTimeout(() => setHighlightedCommentId(null), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [searchParams, comments, commentLoading]);
 
   useEffect(() => {
     if (!id || !language) return;
@@ -480,88 +273,10 @@ export const useProblemDetail = () => {
   }, [language, id, loadCodeFromCache, submitLanguageOptions]);
 
   useEffect(() => {
-    let cancelled = false;
-    const apply = (data: DictData[] | null | undefined) => {
-      if (cancelled || !data || !data.length) return;
-      const nextOptions = buildSubmitLanguageOptions(data);
-      if (!nextOptions.length) return;
-      setSubmitLanguageOptions(nextOptions);
-      setLanguage((current) =>
-        nextOptions.some((item) => item.value === current) ? current : nextOptions[0].value,
-      );
-    };
-    // 命中 localStorage 缓存就立即就位，避免刷新时等接口才出语言/模板
-    apply(readCachedDict('SUBMIT_LANGUAGE') as DictData[] | null);
-    // 后台 revalidate
-    fetchDictWithCache('SUBMIT_LANGUAGE')
-      .then((data) => apply(data as DictData[] | null))
-      .catch((error) => console.error('加载提交语言字典失败:', error));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
     if (!id || !code) return;
     const timer = setTimeout(() => saveCodeToCache(id, language, code), 500);
     return () => clearTimeout(timer);
   }, [code, id, language, saveCodeToCache]);
-
-  const currentExample = useMemo(() => {
-    if (problem?.examples?.length && activeExampleTab < problem.examples.length) {
-      return {
-        input: problem.examples[activeExampleTab].input,
-        output: problem.examples[activeExampleTab].output,
-        index: activeExampleTab,
-      };
-    }
-    return null;
-  }, [problem?.examples, activeExampleTab]);
-
-  const normalizeTestText = useCallback(
-    (text?: string | null) => (text ?? '').replace(/\r\n/g, '\n').trim(),
-    [],
-  );
-  const currentTestInput = exampleInputs[activeExampleTab] ?? '';
-
-  const matchedExample = useMemo(() => {
-    if (!problem?.examples?.length) return null;
-    const normalizedInput = normalizeTestText(currentTestInput);
-    return problem.examples.find((example) => normalizeTestText(example.input) === normalizedInput) ?? null;
-  }, [currentTestInput, problem?.examples, normalizeTestText]);
-
-  const isCustomTest = useMemo(() => {
-    if (!problem?.examples?.length || !currentExample) return false;
-    return normalizeTestText(currentTestInput) !== normalizeTestText(currentExample.input);
-  }, [currentTestInput, currentExample, problem?.examples?.length, normalizeTestText]);
-
-  useEffect(() => {
-    if (problem?.examples?.length) {
-      setExampleInputs(
-        problem.examples.reduce<Record<number, string>>((acc, example, index) => {
-          acc[index] = example.input || '';
-          return acc;
-        }, {}),
-      );
-      setActiveExampleTab(0);
-      setModifiedExamples({});
-    } else {
-      setExampleInputs({});
-      setActiveExampleTab(0);
-    }
-  }, [problem?.id]);
-
-  const handleTestInputChange = useCallback(
-    (value: string) => {
-      setExampleInputs((prev) => ({ ...prev, [activeExampleTab]: value }));
-      if (currentExample && normalizeTestText(value) !== normalizeTestText(currentExample.input)) {
-        setModifiedExamples((prev) => ({ ...prev, [activeExampleTab]: true }));
-      } else {
-        setModifiedExamples((prev) => ({ ...prev, [activeExampleTab]: false }));
-      }
-    },
-    [currentExample, activeExampleTab, normalizeTestText],
-  );
 
   const handleTestCode = async () => {
     setActiveBottomTab('result');
@@ -591,7 +306,7 @@ export const useProblemDetail = () => {
         outputExample: customRun ? undefined : (matchedExample?.output ?? currentExample?.output ?? ''),
         customTest: customRun,
       };
-      const data = (await judgeApi.test<{
+      const data = await judgeApi.test<{
         status?: string;
         description?: string;
         errorInfo?: string;
@@ -600,16 +315,7 @@ export const useProblemDetail = () => {
         actualOutput?: string;
         passCount?: number | null;
         testCount?: number | null;
-      }>(payload)) as ApiResponse<{
-        status?: string;
-        description?: string;
-        errorInfo?: string;
-        input?: string;
-        expectedOutput?: string;
-        actualOutput?: string;
-        passCount?: number | null;
-        testCount?: number | null;
-      }>;
+      }>(payload);
       if (data.code === 200) {
         if (customRun) {
           setRunResult({
@@ -651,13 +357,14 @@ export const useProblemDetail = () => {
           });
         }
       } else {
-        setRunResult({ variant: 'error', source: 'test', headline: (data as any).msg || '测试失败' });
+        setRunResult({ variant: 'error', source: 'test', headline: data.msg || '测试失败' });
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = (error as { response?: { data?: { msg?: string } } })?.response?.data?.msg;
       setRunResult({
         variant: 'error',
         source: 'test',
-        headline: error?.response?.data?.msg || '测试失败，请稍后重试',
+        headline: message || '测试失败，请稍后重试',
       });
     } finally {
       setCodeLoading((prev) => ({ ...prev, test: false }));
@@ -686,17 +393,12 @@ export const useProblemDetail = () => {
         problemId: String(problem.id),
         competitionId: '0',
       };
-      const data = (await judgeApi.submit<{
+      const data = await judgeApi.submit<{
         snowflakeId?: string;
         status?: string;
         description?: string;
         queueAhead?: number | null;
-      }>(payload)) as ApiResponse<{
-        snowflakeId?: string;
-        status?: string;
-        description?: string;
-        queueAhead?: number | null;
-      }>;
+      }>(payload);
       if (data.code === 200) {
         let hasAppliedPendingMessage = false;
         if (data.data.snowflakeId) {
@@ -720,63 +422,17 @@ export const useProblemDetail = () => {
           });
         }
       } else {
-        setRunResult({ variant: 'error', source: 'submit', headline: (data as any).msg || '提交失败' });
+        setRunResult({ variant: 'error', source: 'submit', headline: data.msg || '提交失败' });
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = (error as { response?: { data?: { msg?: string } } })?.response?.data?.msg;
       setRunResult({
         variant: 'error',
         source: 'submit',
-        headline: error?.response?.data?.msg || '提交失败，请稍后重试',
+        headline: message || '提交失败，请稍后重试',
       });
     } finally {
       setCodeLoading((prev) => ({ ...prev, submit: false }));
-    }
-  };
-
-  const handleSubmitComment = async () => {
-    if (!commentContent.trim()) {
-      toast('请输入评论内容');
-      return;
-    }
-    if (!userInfo?.id || !problem) {
-      toast.error('请先登录后再发表评论');
-      return;
-    }
-    setCommentSubmitting(true);
-    try {
-      const payload = {
-        problemId: Number(problem.id),
-        parentId: replyTarget?.id || null,
-        content: commentContent.trim(),
-      };
-      const data = (await commentApi.publish<Comment>(payload)) as ApiResponse<Comment>;
-      if (data.code === 200) {
-        toast.success('发布成功');
-        setCommentContent('');
-        setReplyTarget(null);
-        if (data.data) setComments((current) => addCommentToTree(current, data.data!));
-      } else {
-        toast.error((data as any).msg || '发布失败');
-      }
-    } catch (error: any) {
-      toast.error(error?.response?.data?.msg || '发布失败，请稍后重试');
-    } finally {
-      setCommentSubmitting(false);
-    }
-  };
-
-  const handleDeleteComment = async (commentId: number) => {
-    if (!problem) return;
-    try {
-      const data = (await commentApi.delete(commentId)) as ApiResponse;
-      if (data.code === 200) {
-        toast.success('删除成功');
-        setComments((current) => removeCommentFromTree(current, commentId));
-      } else {
-        toast.error((data as any).msg || '删除失败');
-      }
-    } catch (error: any) {
-      toast.error(error?.response?.data?.msg || '删除失败，请稍后重试');
     }
   };
 
@@ -784,13 +440,6 @@ export const useProblemDetail = () => {
     const ok = await copyTextToClipboard(text);
     if (ok) toast.success(`已复制${label}`);
     else toast.error('复制失败，请手动选择文本复制');
-  };
-
-  const loadExampleInput = (i: number) => {
-    if (!problem?.examples?.[i]) return;
-    setActiveExampleTab(i);
-    setExampleInputs((prev) => ({ ...prev, [i]: problem.examples![i].input || '' }));
-    setModifiedExamples((prev) => ({ ...prev, [i]: false }));
   };
 
   return {

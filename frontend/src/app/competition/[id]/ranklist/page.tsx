@@ -515,7 +515,7 @@ const RanklistRow = memo(function RanklistRow({
             return (
               <td key={`score-${rank}-${problem.id}`} className="w-[90px] bg-[#f3f4f8] p-0 align-top">
                 <div className="w-[90px]" style={{ height: 430, contain: 'strict' }}>
-                  <div className="score flex h-[423px] flex-col gap-px overflow-y-auto bg-white [&::-webkit-scrollbar-thumb:hover]:bg-gray-500 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-400 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1">
+                  <div className="score flex h-[423px] flex-col gap-px overflow-y-auto overflow-x-hidden bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {problemSubmissions.map((submission) => (
                       <button
                         key={submission.id}

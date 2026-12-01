@@ -1,24 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
-import katex from 'katex';
-import { commentApi, competitionApi, fetchDictWithCache, judgeApi, readCachedDict, submissionApi } from '@/lib';
+import { competitionApi, judgeApi, submissionApi } from '@/lib';
 import { getUserInfo, isAuthenticated } from '@/utils/auth';
 import { useJudgeWebSocket } from '@/hooks/judge/useJudgeWebSocket';
 import { useCompetitionFirstBloodWebSocket } from '@/hooks/competition/useCompetitionFirstBloodWebSocket';
 import { mapJudgeStatusToVariant } from '@/components/editor/workbench-result';
 import type { WorkbenchResultData } from '@/components/editor/workbench-result';
-import type { OnlineIdeSettings } from '@/components/editor/online-ide-toolbar';
 import type { JudgeMessage } from '@/types';
-
-export interface ProblemExampleItem {
-  id?: number;
-  input: string;
-  output: string;
-  sortOrder?: number;
-}
+import type { ProblemExampleItem } from '@/types/problem';
+import { useMarkdownRenderer } from '@/hooks/problem/useMarkdownRenderer';
+import { useSubmitLanguages, getLanguageTemplate } from '@/hooks/problem/useSubmitLanguages';
+import { useProblemEditorSettings } from '@/hooks/problem/useProblemEditorSettings';
+import { useProblemExampleInput } from '@/hooks/problem/useProblemExampleInput';
+import { useProblemComments } from '@/hooks/problem/useProblemComments';
+import { useMySubmissionsDrawer } from '@/hooks/problem/useMySubmissionsDrawer';
 
 export interface Competition {
   id: number;
@@ -55,66 +51,6 @@ export interface CompetitionProblem {
   isSaved?: boolean | null;
 }
 
-export interface Comment {
-  id: number;
-  userId: number;
-  username: string;
-  content: string;
-  createTime: string;
-  parentId?: number;
-  parentUsername?: string;
-  subcommentList?: Comment[];
-  children?: Comment[];
-}
-
-export interface Submission {
-  id: number;
-  problemId: number;
-  problemName?: string;
-  userName: string;
-  language: string;
-  status: string;
-  createTime: string;
-  time?: number | null;
-  memory?: number | null;
-  code?: string;
-  passCount?: number | null;
-  testCount?: number | null;
-}
-
-export interface LanguageOption {
-  label: string;
-  value: string;
-  template: string;
-}
-
-interface DictData {
-  dictLabel: string;
-  dictValue: string;
-}
-
-const languageTemplates: Record<string, string> = {
-  cpp: `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n\n    // 请在此处编写你的代码\n\n    return 0;\n}\n`,
-  python: `# 请在此处编写你的代码\ndef main():\n    pass\n\nif __name__ == \"__main__\":\n    main()\n`,
-  java: `import java.io.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        // 请在此处编写你的代码\n    }\n}\n`,
-};
-
-const getLanguageTemplate = (language: string) =>
-  languageTemplates[language] ||
-  languageTemplates[language.toLowerCase()] || '';
-
-const buildSubmitLanguageOptions = (data?: DictData[]) => {
-  const options = (data || [])
-    .map((item) => {
-      const value = item.dictValue || item.dictLabel;
-      const template = getLanguageTemplate(value);
-      return { label: item.dictLabel, value, template };
-    })
-    .filter((item) => item.label && item.value);
-  return options;
-};
-
-export const MY_SUBMISSIONS_PAGE_SIZE = 10;
 const COMPETITION_ENDED_MESSAGE = '比赛已结束，无法提交题目';
 const USER_COMPETITION_ENDED_MESSAGE = '你已确认结束本场比赛，无法再次提交';
 
@@ -125,17 +61,24 @@ export const useCompetitionProblemDetail = () => {
   const [loading, setLoading] = useState(true);
   const [, setTags] = useState<string[]>([]);
   void setTags;
-  const [language, setLanguage] = useState('');
   const [code, setCode] = useState('');
-  const [submitLanguageOptions, setSubmitLanguageOptions] = useState<LanguageOption[]>([]);
+  // 按比赛 + 题目缓存用户选择的语言，刷新后不再回退到字典第一项
+  const languageStorageKey = competitionId && id
+    ? `oj:language:competition:${competitionId}:problem:${id}`
+    : undefined;
+  const { language, setLanguage, languageOptions: submitLanguageOptions } = useSubmitLanguages(languageStorageKey);
+  const { renderMarkdown } = useMarkdownRenderer();
+  const {
+    ideSettings,
+    setIdeSettings,
+    isEditorFullscreen,
+    setIsEditorFullscreen,
+    toggleEditorFullscreen,
+    editorOptions,
+  } = useProblemEditorSettings();
   const [runResult, setRunResult] = useState<WorkbenchResultData | null>(null);
   const [codeLoading, setCodeLoading] = useState({ test: false, submit: false });
-  const [comments, setComments] = useState<Comment[]>([]);
-  const [commentLoading, setCommentLoading] = useState(false);
-  const [commentContent, setCommentContent] = useState('');
-  const [replyTarget, setReplyTarget] = useState<Comment | null>(null);
   const [competition, setCompetition] = useState<Competition | null>(null);
-  const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [isCompetitionOpen, setIsCompetitionOpen] = useState(true);
   const [isCompetitionEnd, setIsCompetitionEnd] = useState(false);
   const [isUserCompetitionEnded, setIsUserCompetitionEnded] = useState(false);
@@ -144,29 +87,60 @@ export const useCompetitionProblemDetail = () => {
   const [finishCompetitionLoading, setFinishCompetitionLoading] = useState(false);
   const [finishCompetitionModalOpen, setFinishCompetitionModalOpen] = useState(false);
   const currentSnowflakeIdRef = useRef<string | null>(null);
-  const [isEditorFullscreen, setIsEditorFullscreen] = useState(false);
-  const [ideSettings, setIdeSettings] = useState<OnlineIdeSettings>({ fontSize: 14, wordWrap: true, theme: 'light' });
   const [showCelebration, setShowCelebration] = useState(false);
   const [activeBottomTab, setActiveBottomTab] = useState<'result' | 'input'>('result');
-  const [commentsOpen, setCommentsOpen] = useState(false);
   const [competitionProblems, setCompetitionProblems] = useState<CompetitionProblem[]>([]);
   const [competitionProblemsLoading, setCompetitionProblemsLoading] = useState(false);
-  const [mySubmissionsOpen, setMySubmissionsOpen] = useState(false);
-  const [mySubmissions, setMySubmissions] = useState<Submission[]>([]);
-  const [mySubmissionsLoading, setMySubmissionsLoading] = useState(false);
-  const [mySubmissionsPage, setMySubmissionsPage] = useState(1);
-  const [mySubmissionsTotal, setMySubmissionsTotal] = useState(0);
-  const [currentSubmission, setCurrentSubmission] = useState<Submission | null>(null);
-  const [activeExampleTab, setActiveExampleTab] = useState(0);
-  const [modifiedExamples, setModifiedExamples] = useState<Record<number, boolean>>({});
-  const [exampleInputs, setExampleInputs] = useState<Record<number, string>>({});
   const pendingJudgeMessagesRef = useRef<Record<string, JudgeMessage[]>>({});
   const optimisticCountedSubmissionsRef = useRef<Set<string>>(new Set());
   const loadedCodeStorageKeyRef = useRef<string | null>(null);
   useCompetitionFirstBloodWebSocket(competitionId, !!competitionId);
 
   const userInfo = getUserInfo();
-  const mySubmissionsPageSize = MY_SUBMISSIONS_PAGE_SIZE;
+
+  const {
+    comments,
+    commentLoading,
+    commentContent,
+    setCommentContent,
+    replyTarget,
+    setReplyTarget,
+    commentSubmitting,
+    commentsOpen,
+    setCommentsOpen,
+    handleSubmitComment,
+    handleDeleteComment,
+  } = useProblemComments({ problemId: problem?.id, userId: userInfo?.id, autoLoad: !isCompetitionOpen });
+
+  const {
+    mySubmissionsOpen,
+    setMySubmissionsOpen,
+    mySubmissions,
+    mySubmissionsLoading,
+    mySubmissionsPage,
+    setMySubmissionsPage,
+    mySubmissionsTotal,
+    mySubmissionsPageSize,
+    currentSubmission,
+    setCurrentSubmission,
+    openMySubmissions,
+    loadMySubmissions,
+  } = useMySubmissionsDrawer({ problemId: problem?.id, userId: userInfo?.id, competitionId });
+
+  const {
+    exampleInputs,
+    setExampleInputs,
+    activeExampleTab,
+    setActiveExampleTab,
+    modifiedExamples,
+    setModifiedExamples,
+    currentExample,
+    currentTestInput,
+    matchedExample,
+    isCustomTest,
+    handleTestInputChange,
+    loadExampleInput,
+  } = useProblemExampleInput(problem?.examples, problem?.id);
 
   const isOiCompetition = competition?.rule === 'OI';
   /** IOI 赛中实时判题、按测试点计分；仅用于展示通过点数，不影响 OI 的保存逻辑。 */
@@ -181,33 +155,10 @@ export const useCompetitionProblemDetail = () => {
     return `oj:code:competition:${competitionId}:problem:${problemId}:${language}`;
   }, [problem?.id, id, competitionId, language]);
 
-  const editorOptions = useMemo(() => ({
-    fontSize: ideSettings.fontSize,
-    wordWrap: ideSettings.wordWrap ? 'on' : 'off',
-  }), [ideSettings]);
-
   const currentCompetitionProblem = useMemo(() => {
     if (!problem?.id) return undefined;
     return competitionProblems.find((item) => String(item.id) === String(problem.id));
   }, [competitionProblems, problem?.id]);
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      if (!document.fullscreenElement) setIsEditorFullscreen(false);
-    };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
-
-  const toggleEditorFullscreen = useCallback(() => {
-    if (!isEditorFullscreen) {
-      document.documentElement.requestFullscreen();
-      setIsEditorFullscreen(true);
-    } else {
-      document.exitFullscreen();
-      setIsEditorFullscreen(false);
-    }
-  }, [isEditorFullscreen]);
 
   const applyJudgeMessage = useCallback((msg: JudgeMessage) => {
     const status = msg.status || '未知状态';
@@ -284,22 +235,6 @@ export const useCompetitionProblemDetail = () => {
 
   useJudgeWebSocket(handleWebSocketMessage);
 
-  const renderLatex = useCallback((text: string) => {
-    text = text.replace(/\$\$([\s\S]+?)\$\$/g, (match, formula) => {
-      try { return katex.renderToString(formula.trim(), { displayMode: true, throwOnError: false }); } catch { return match; }
-    });
-    text = text.replace(/\$([^$\n]+?)\$/g, (match, formula) => {
-      try { return katex.renderToString(formula.trim(), { displayMode: false, throwOnError: false }); } catch { return match; }
-    });
-    return text;
-  }, []);
-
-  const renderMarkdown = useCallback((content: string, fallback = '暂无内容') => {
-    const raw = content && content.trim() ? content : fallback;
-    const withLatex = renderLatex(raw);
-    return DOMPurify.sanitize(marked.parse(withLatex) as string);
-  }, [renderLatex]);
-
   const loadProblem = async () => {
     if (!problem) setLoading(true);
     try {
@@ -338,10 +273,10 @@ export const useCompetitionProblemDetail = () => {
       ]);
       setIsCompetitionOpen(openRes.code === 200);
       setIsCompetitionEnd(endRes.code !== 200);
-      setIsUserCompetitionEnded(Boolean(finishRes.data));
+      setIsUserCompetitionEnded(finishRes.data === true);
       if (endRes.code !== 200) {
         setSubmitDisabledReason(COMPETITION_ENDED_MESSAGE);
-      } else if (Boolean(finishRes.data)) {
+      } else if (finishRes.data === true) {
         setSubmitDisabledReason(USER_COMPETITION_ENDED_MESSAGE);
       } else {
         setSubmitDisabledReason('');
@@ -363,74 +298,6 @@ export const useCompetitionProblemDetail = () => {
       toast.error('加载比赛题目列表失败');
     } finally {
       setCompetitionProblemsLoading(false);
-    }
-  };
-
-  const loadMySubmissions = async (page = 1) => {
-    if (!competitionId || !problem?.id || !userInfo?.id) {
-      setMySubmissions([]);
-      setMySubmissionsTotal(0);
-      return;
-    }
-    setMySubmissionsLoading(true);
-    try {
-      const params = {
-        pageNum: String(page),
-        pageSize: String(mySubmissionsPageSize),
-        competitionId: String(competitionId),
-        userId: String(userInfo.id),
-        keyword: String(problem.id),
-      };
-      const data = await submissionApi.list<Submission[]>(params);
-      if (data.code === 200) setMySubmissions(data.data || []);
-      const countData = await submissionApi.count({ competitionId: params.competitionId, userId: params.userId, keyword: params.keyword });
-      if (countData.code === 200) setMySubmissionsTotal(countData.data || 0);
-    } catch {
-      toast.error('加载本题提交记录失败');
-    } finally {
-      setMySubmissionsLoading(false);
-    }
-  };
-
-  const openMySubmissions = () => {
-    setMySubmissionsOpen(true);
-    setMySubmissionsPage(1);
-    loadMySubmissions(1);
-  };
-
-  const formatComments = (list: Comment[] = []): Comment[] =>
-    list.map((item) => ({ ...item, children: formatComments(item.subcommentList || []) }));
-
-  const normalizeComment = (comment: Comment): Comment => ({
-    ...comment,
-    children: formatComments(comment.subcommentList || comment.children || []),
-  });
-
-  const addCommentToTree = (list: Comment[], comment: Comment): Comment[] => {
-    const nextComment = normalizeComment(comment);
-    if (!nextComment.parentId) return [nextComment, ...list];
-    return list.map((item) => {
-      if (item.id === nextComment.parentId) {
-        return { ...item, children: [nextComment, ...(item.children || [])] };
-      }
-      return { ...item, children: addCommentToTree(item.children || [], nextComment) };
-    });
-  };
-
-  const removeCommentFromTree = (list: Comment[], commentId: number): Comment[] =>
-    list
-      .filter((item) => item.id !== commentId)
-      .map((item) => ({ ...item, children: removeCommentFromTree(item.children || [], commentId) }));
-
-  const loadComments = async (problemId: number) => {
-    setCommentLoading(true);
-    try {
-      const data = await commentApi.list<Comment[]>(problemId);
-      if (data.code === 200) setComments(formatComments(data.data || []));
-    } catch {
-      toast.error('加载评论失败');
-    } finally {
-      setCommentLoading(false);
     }
   };
 
@@ -465,11 +332,6 @@ export const useCompetitionProblemDetail = () => {
     loadCompetitionProblems();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [competitionId]);
-
-  useEffect(() => {
-    if (problem?.id && !isCompetitionOpen) loadComments(problem.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [problem?.id, isCompetitionOpen]);
 
   useEffect(() => {
     if (!isOiCompetition || !competitionId || !problem?.id) return;
@@ -512,7 +374,7 @@ export const useCompetitionProblemDetail = () => {
     return () => {
       cancelled = true;
     };
-  }, [isOiCompetition, competitionId, problem?.id]);
+  }, [isOiCompetition, competitionId, problem?.id, setLanguage]);
 
   useEffect(() => {
     if (!language) return;
@@ -543,26 +405,6 @@ export const useCompetitionProblemDetail = () => {
   }, [language, codeStorageKey, submitLanguageOptions, isOiCompetition, competitionId, problem?.id]);
 
   useEffect(() => {
-    let cancelled = false;
-    const apply = (data: DictData[] | null | undefined) => {
-      if (cancelled || !data || !data.length) return;
-      const nextOptions = buildSubmitLanguageOptions(data);
-      if (!nextOptions.length) return;
-      setSubmitLanguageOptions(nextOptions);
-      setLanguage((current) =>
-        nextOptions.some((item) => item.value === current) ? current : nextOptions[0].value,
-      );
-    };
-    apply(readCachedDict('SUBMIT_LANGUAGE') as DictData[] | null);
-    fetchDictWithCache('SUBMIT_LANGUAGE')
-      .then((data) => apply(data as DictData[] | null))
-      .catch((error) => console.error('加载提交语言字典失败:', error));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
     if (!codeStorageKey) return;
     if (loadedCodeStorageKeyRef.current !== codeStorageKey) return;
     if (typeof code !== 'string') return;
@@ -571,55 +413,6 @@ export const useCompetitionProblemDetail = () => {
     }, 500);
     return () => window.clearTimeout(timer);
   }, [code, codeStorageKey]);
-
-  const currentExample = useMemo(() => {
-    if (problem?.examples?.length && activeExampleTab < problem.examples.length) {
-      return {
-        input: problem.examples[activeExampleTab].input,
-        output: problem.examples[activeExampleTab].output,
-        index: activeExampleTab,
-      };
-    }
-    return null;
-  }, [problem?.examples, activeExampleTab]);
-
-  const normalizeTestText = useCallback((text?: string | null) => (text ?? '').replace(/\r\n/g, '\n').trim(), []);
-  const currentTestInput = exampleInputs[activeExampleTab] ?? '';
-  const matchedExample = useMemo(() => {
-    if (!problem?.examples?.length) return null;
-    const normalizedInput = normalizeTestText(currentTestInput);
-    return problem.examples.find((example) => normalizeTestText(example.input) === normalizedInput) ?? null;
-  }, [currentTestInput, problem?.examples, normalizeTestText]);
-
-  const isCustomTest = useMemo(() => {
-    if (!problem?.examples?.length || !currentExample) return false;
-    return normalizeTestText(currentTestInput) !== normalizeTestText(currentExample.input);
-  }, [currentTestInput, currentExample, problem?.examples?.length, normalizeTestText]);
-
-  useEffect(() => {
-    if (problem?.examples?.length) {
-      setExampleInputs(
-        problem.examples.reduce<Record<number, string>>((acc, example, index) => {
-          acc[index] = example.input || '';
-          return acc;
-        }, {})
-      );
-      setActiveExampleTab(0);
-      setModifiedExamples({});
-    } else {
-      setExampleInputs({});
-      setActiveExampleTab(0);
-    }
-  }, [problem?.id]);
-
-  const handleTestInputChange = useCallback((value: string) => {
-    setExampleInputs((prev) => ({ ...prev, [activeExampleTab]: value }));
-    if (currentExample && normalizeTestText(value) !== normalizeTestText(currentExample.input)) {
-      setModifiedExamples((prev) => ({ ...prev, [activeExampleTab]: true }));
-    } else {
-      setModifiedExamples((prev) => ({ ...prev, [activeExampleTab]: false }));
-    }
-  }, [currentExample, activeExampleTab, normalizeTestText]);
 
   const handleTestCode = async () => {
     setActiveBottomTab('result');
@@ -689,8 +482,9 @@ export const useCompetitionProblemDetail = () => {
       } else {
         setRunResult({ variant: 'error', source: 'test', headline: data.msg || '测试失败' });
       }
-    } catch (error: any) {
-      setRunResult({ variant: 'error', source: 'test', headline: error?.response?.data?.msg || '测试失败，请稍后重试' });
+    } catch (error: unknown) {
+      const message = (error as { response?: { data?: { msg?: string } } })?.response?.data?.msg;
+      setRunResult({ variant: 'error', source: 'test', headline: message || '测试失败，请稍后重试' });
     } finally {
       setCodeLoading((prev) => ({ ...prev, test: false }));
     }
@@ -756,8 +550,8 @@ export const useCompetitionProblemDetail = () => {
         }
         setRunResult({ variant: 'error', source: 'submit', headline: message });
       }
-    } catch (error: any) {
-      const message = error?.response?.data?.msg || '提交失败，请稍后重试';
+    } catch (error: unknown) {
+      const message = (error as { response?: { data?: { msg?: string } } })?.response?.data?.msg || '提交失败，请稍后重试';
       if (message === COMPETITION_ENDED_MESSAGE) {
         setIsCompetitionEnd(true);
         setIsCompetitionOpen(false);
@@ -790,50 +584,11 @@ export const useCompetitionProblemDetail = () => {
       } else {
         toast.error(data.msg || '结束比赛失败');
       }
-    } catch (error: any) {
-      toast.error(error?.response?.data?.msg || '结束比赛失败');
+    } catch (error: unknown) {
+      const message = (error as { response?: { data?: { msg?: string } } })?.response?.data?.msg;
+      toast.error(message || '结束比赛失败');
     } finally {
       setFinishCompetitionLoading(false);
-    }
-  };
-
-  const handleSubmitComment = async () => {
-    if (!commentContent.trim()) { toast('请输入评论内容', { icon: '⚠️' }); return; }
-    if (!userInfo?.id) { toast.error('请先登录后再发表评论'); return; }
-    setCommentSubmitting(true);
-    try {
-      const payload = {
-        problemId: Number(problem?.id),
-        parentId: replyTarget?.id || null,
-        content: commentContent.trim(),
-      };
-      const data = await commentApi.publish<Comment>(payload);
-      if (data.code === 200) {
-        toast.success('发布成功');
-        setCommentContent('');
-        setReplyTarget(null);
-        if (data.data) setComments((current) => addCommentToTree(current, data.data!));
-      } else {
-        toast.error(data.msg || '发布失败');
-      }
-    } catch (error: any) {
-      toast.error(error?.response?.data?.msg || '发布失败，请稍后重试');
-    } finally {
-      setCommentSubmitting(false);
-    }
-  };
-
-  const handleDeleteComment = async (commentId: number) => {
-    try {
-      const data = await commentApi.delete(commentId);
-      if (data.code === 200) {
-        toast.success('删除成功');
-        setComments((current) => removeCommentFromTree(current, commentId));
-      } else {
-        toast.error(data.msg || '删除失败');
-      }
-    } catch (error: any) {
-      toast.error(error?.response?.data?.msg || '删除失败，请稍后重试');
     }
   };
 
@@ -907,6 +662,7 @@ export const useCompetitionProblemDetail = () => {
     toggleEditorFullscreen,
     renderMarkdown,
     handleTestInputChange,
+    loadExampleInput,
     handleTestCode,
     handleSubmitCode,
     handleFinishCompetition,

@@ -6,6 +6,9 @@ import Input from '@/components/ui/input';
 import { JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badge';
 import { Table, Empty, EmptyState, Spin, Modal } from '@/components';
 import PagePagination from '@/components/common/page-pagination';
+import SubmissionDetailDrawer from '@/components/submission/submission-detail-drawer';
+import { usePermission } from '@/contexts/PermissionContext';
+import { PermissionCode } from '@/constants/permissions';
 import { useCompetitionSubmissions, type Submission } from '@/hooks/competition/useCompetitionSubmissions';
 import { formatDateTime } from '@/utils/date';
 
@@ -32,8 +35,15 @@ const CompetitionSubmissions: React.FC = () => {
     languageOptions,
     handleVerifyPassword,
     resetFilters,
+    codeDrawerVisible,
+    currentSubmission,
+    openSubmissionDetail,
+    closeSubmissionDetail,
   } = useCompetitionSubmissions();
 
+  const { hasPermission } = usePermission();
+  // 与后端 canViewCode 的 submission:view_all 权限对齐；超管/管理员/教师均具备该权限。
+  const canViewCode = hasPermission(PermissionCode.SUBMISSION_VIEW_ALL);
 
   const formatTime = (timeStr: string) => formatDateTime(timeStr);
 
@@ -43,6 +53,22 @@ const CompetitionSubmissions: React.FC = () => {
       dataIndex: 'id',
       key: 'id',
       width: 100,
+      render: (id: number, record: Submission) =>
+        canViewCode ? (
+          <button
+            type="button"
+            onClick={() => openSubmissionDetail(record)}
+            className="font-mono transition-colors hover:underline"
+            style={{ color: 'var(--gemini-accent-strong)' }}
+            title="查看代码详情"
+          >
+            {id}
+          </button>
+        ) : (
+          <span className="font-mono" style={{ color: 'var(--gemini-text-secondary)' }}>
+            {id}
+          </span>
+        ),
     },
     {
       title: '题目',
@@ -246,6 +272,17 @@ const CompetitionSubmissions: React.FC = () => {
           className="!rounded-full"
         />
       </Modal>
+
+      <SubmissionDetailDrawer
+        open={codeDrawerVisible}
+        submission={currentSubmission}
+        onClose={closeSubmissionDetail}
+        problemHref={
+          currentSubmission && id
+            ? `/competition/${id}/problem/${currentSubmission.problemId}`
+            : undefined
+        }
+      />
     </div>
   );
 };

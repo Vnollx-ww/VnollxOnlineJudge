@@ -1,38 +1,28 @@
-import { createPortal } from 'react-dom';
-import { Table, Tag, Avatar, Button, Spin, Popconfirm, Drawer, MetricCard } from '@/components';
-import { DifficultyBadge, JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badge';
-import PagePagination from '@/components/common/page-pagination';
-import Input from '@/components/ui/input';
+import { Button, Spin } from '@/components';
+import { DifficultyBadge } from '@/components/common/status-badge';
 import {
   ArrowLeft,
   MessageSquare,
   BookOpen,
-  Minimize2,
   History,
-  Clock,
-  HardDrive,
-  Layers,
 } from 'lucide-react';
-import dayjs from 'dayjs';
 import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
 import CodeEditor, { preloadMonacoEditor } from '@/components/editor/code-editor';
 import OnlineIdeToolbar from '@/components/editor/online-ide-toolbar';
-import ProblemExamples from '@/components/problem/problem-examples';
 import ProblemWorkbench from '@/components/editor/problem-workbench';
-import SubmissionCodeBlock from '@/components/editor/submission-code-block';
 import WorkbenchResult from '@/components/editor/workbench-result';
 import SuccessCelebration from '@/components/common/success-celebration';
+import MySubmissionsDrawer from '@/components/submission/my-submissions-drawer';
+import ProblemDescriptionPanel from '@/components/problem/problem-description-panel';
+import ProblemTestInput from '@/components/problem/problem-test-input';
+import ProblemStatPills from '@/components/problem/problem-stat-pills';
+import ProblemCommentsDrawer from '@/components/problem/problem-comments-drawer';
+import FullscreenCodeEditor from '@/components/editor/fullscreen-code-editor';
 
 // 仅在题目页启动 Monaco 预加载：与页面渲染并行下载，其他路由不再拉取 3.7MB 编辑器
 preloadMonacoEditor();
-import {
-  useProblemDetail,
-  type Comment,
-  type Submission,
-} from '@/hooks/problem/useProblemDetail';
-
-const { TextArea } = Input;
+import { useProblemDetail } from '@/hooks/problem/useProblemDetail';
 
 const ProblemDetail: React.FC = () => {
   const {
@@ -97,63 +87,6 @@ const ProblemDetail: React.FC = () => {
   } = useProblemDetail();
   void id;
   void location;
-  const renderComments = (items: Comment[] = []): React.ReactNode =>
-    items.map((item) => (
-      <div 
-        key={item.id} 
-        ref={(el) => { commentRefs.current[item.id] = el; }}
-        className={`py-4 last:border-0 transition-all duration-300 ${highlightedCommentId === item.id ? 'rounded-lg' : ''}`}
-        style={{ 
-          borderBottom: '1px solid var(--gemini-border-light)',
-          ...(highlightedCommentId === item.id ? {
-            backgroundColor: 'rgba(26, 115, 232, 0.15)',
-            border: '2px solid var(--gemini-accent)',
-            boxShadow: '0 0 12px rgba(26, 115, 232, 0.3)',
-          } : {})
-        }}
-      >
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <Avatar 
-              src={item.userAvatar}
-              style={{ background: item.userAvatar ? 'transparent' : 'linear-gradient(135deg, var(--gemini-accent) 0%, var(--gemini-accent-strong) 100%)' }}
-            >
-              {item.username?.charAt(0)?.toUpperCase() || 'U'}
-            </Avatar>
-            <div>
-              <span className="font-medium" style={{ color: 'var(--gemini-text-primary)' }}>{item.username}</span>
-              <span className="ml-3 text-xs" style={{ color: 'var(--gemini-text-disabled)' }}>
-                {dayjs(item.createTime).format('YYYY-MM-DD HH:mm')}
-              </span>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setReplyTarget(item)}
-              className="text-xs transition-colors"
-              style={{ color: 'var(--gemini-text-secondary)' }}
-            >
-              回复
-            </button>
-            {userInfo?.id && String(userInfo.id) === String(item.userId) && (
-              <Popconfirm title="确定删除该评论？" onConfirm={() => handleDeleteComment(item.id)}>
-                <button className="text-xs" style={{ color: 'var(--gemini-error)' }}>删除</button>
-              </Popconfirm>
-            )}
-          </div>
-        </div>
-        <div
-          className="markdown-body mt-2 pl-11"
-          style={{ color: 'var(--gemini-text-primary)' }}
-          dangerouslySetInnerHTML={{ __html: renderMarkdown(item.content) }}
-        />
-        {item.children?.length ? (
-          <div className="ml-11 mt-4 pl-4" style={{ borderLeft: '2px solid var(--gemini-accent)' }}>
-            {renderComments(item.children)}
-          </div>
-        ) : null}
-      </div>
-    ));
 
   if (loading) {
     return (
@@ -174,75 +107,6 @@ const ProblemDetail: React.FC = () => {
   const locationState = location.state as { from?: string; practiceId?: string } | null;
 
   // ---- 顶部操作栏 ----
-  const statPillStyle: React.CSSProperties = {
-    backgroundColor: 'var(--gemini-bg)',
-    border: '1px solid var(--gemini-border-light)',
-    borderRadius: 9999,
-    padding: '4px 12px',
-    color: 'var(--gemini-text-secondary)',
-  };
-  const mySubmissionColumns = [
-    {
-      title: '提交ID',
-      dataIndex: 'id',
-      key: 'id',
-      width: 100,
-      render: (submissionId: number, record: Submission) => (
-        <Button type="link" size="small" onClick={() => setCurrentSubmission(record)}>
-          {submissionId}
-        </Button>
-      ),
-    },
-    {
-      title: '语言',
-      dataIndex: 'language',
-      key: 'language',
-      width: 110,
-      render: (lang: string) => <LanguageBadge language={lang} />,
-    },
-    {
-      title: '状态',
-      dataIndex: 'status',
-      key: 'status',
-      width: 130,
-      render: (status: string) => <JudgeStatusBadge status={status} />,
-    },
-    {
-      title: '测试点',
-      key: 'testcase',
-      width: 100,
-      align: 'center' as const,
-      render: (_: unknown, record: Submission) =>
-        record.testCount != null && record.testCount > 0 ? (
-          <span style={{ color: 'var(--gemini-text-secondary)' }}>
-            {record.passCount ?? 0}/{record.testCount}
-          </span>
-        ) : (
-          <span style={{ color: 'var(--gemini-text-disabled)' }}>—</span>
-        ),
-    },
-    {
-      title: '提交时间',
-      dataIndex: 'createTime',
-      key: 'createTime',
-      width: 180,
-      render: (time: string) => time ? dayjs(time).format('YYYY-MM-DD HH:mm:ss') : '-',
-    },
-    {
-      title: '耗时',
-      dataIndex: 'time',
-      key: 'time',
-      width: 90,
-      render: (time?: number | null) => time != null ? `${time} ms` : '-',
-    },
-    {
-      title: '内存',
-      dataIndex: 'memory',
-      key: 'memory',
-      width: 90,
-      render: (memory?: number | null) => memory != null ? `${memory} MB` : '-',
-    },
-  ];
   const topBar = (
     <>
       <Button
@@ -269,14 +133,12 @@ const ProblemDetail: React.FC = () => {
         </span>
         <DifficultyBadge difficulty={problem.difficulty} />
       </div>
-      <div
-        className="hidden lg:flex items-center gap-2 text-xs flex-none"
-      >
-        <span style={statPillStyle}>时间 {problem.timeLimit || 1000} ms</span>
-        <span style={statPillStyle}>内存 {problem.memoryLimit || 256} MB</span>
-        <span style={statPillStyle}>提交 {problem.submitCount ?? 0}</span>
-        <span style={statPillStyle}>通过 {problem.passCount ?? 0}</span>
-      </div>
+      <ProblemStatPills
+        timeLimit={problem.timeLimit}
+        memoryLimit={problem.memoryLimit}
+        submitCount={problem.submitCount}
+        passCount={problem.passCount}
+      />
       <div className="flex-auto" />
       <div className="flex items-center gap-2 flex-none">
         <Button
@@ -309,49 +171,15 @@ const ProblemDetail: React.FC = () => {
 
   // ---- 左侧题目描述面板 ----
   const leftPanel = (
-    <div className="space-y-5">
-      {tags.length ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs" style={{ color: 'var(--gemini-text-secondary)' }}>标签：</span>
-          {tags.map((tag) => (
-            <Tag key={tag}>{tag}</Tag>
-          ))}
-        </div>
-      ) : null}
-      <section>
-        <h2 className="text-base font-bold mb-2" style={{ color: 'var(--gemini-text-primary)' }}>题目描述</h2>
-        <div
-          className="markdown-body"
-          style={{ color: 'var(--gemini-text-primary)' }}
-          dangerouslySetInnerHTML={{ __html: renderMarkdown(problem.description) }}
-        />
-      </section>
-      <section>
-        <h2 className="text-base font-bold mb-2" style={{ color: 'var(--gemini-text-primary)' }}>输入格式</h2>
-        <div
-          className="markdown-body"
-          style={{ color: 'var(--gemini-text-primary)' }}
-          dangerouslySetInnerHTML={{ __html: renderMarkdown(problem.inputFormat, '暂无输入格式说明') }}
-        />
-      </section>
-      <section>
-        <h2 className="text-base font-bold mb-2" style={{ color: 'var(--gemini-text-primary)' }}>输出格式</h2>
-        <div
-          className="markdown-body"
-          style={{ color: 'var(--gemini-text-primary)' }}
-          dangerouslySetInnerHTML={{ __html: renderMarkdown(problem.outputFormat, '暂无输出格式说明') }}
-        />
-      </section>
-      <ProblemExamples examples={problem.examples} />
-      <section>
-        <h2 className="text-base font-bold mb-2" style={{ color: 'var(--gemini-text-primary)' }}>提示</h2>
-        <div
-          className="markdown-body"
-          style={{ color: 'var(--gemini-text-primary)' }}
-          dangerouslySetInnerHTML={{ __html: renderMarkdown(problem.hint, '暂无提示') }}
-        />
-      </section>
-    </div>
+    <ProblemDescriptionPanel
+      description={problem.description}
+      inputFormat={problem.inputFormat}
+      outputFormat={problem.outputFormat}
+      hint={problem.hint}
+      examples={problem.examples}
+      tags={tags}
+      renderMarkdown={renderMarkdown}
+    />
   );
 
   // ---- 编辑器顶部工具栏 ----
@@ -371,53 +199,15 @@ const ProblemDetail: React.FC = () => {
 
   // ---- 程序输入区域 ----
   const inputArea = (
-    <div className="flex flex-col h-full min-h-0">
-      <div className="flex-1 min-h-0 [&>div]:h-full">
-        <Input.TextArea
-          value={currentTestInput}
-          onChange={(e) => handleTestInputChange(e.target.value)}
-          placeholder="请输入示例或载入测试用例"
-          className="!h-full !min-h-0 !rounded-xl font-mono text-sm"
-          style={{
-            backgroundColor: '#fff',
-            borderColor: 'var(--gemini-border-light)',
-            resize: 'none',
-          }}
-        />
-      </div>
-      <div className="flex shrink-0 items-center gap-2 mt-1 flex-wrap">
-        {problem.examples?.length ? (
-          problem.examples.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => loadExampleInput(i)}
-              className="px-3 py-1 text-xs rounded-md transition-colors"
-              style={{
-                backgroundColor: activeExampleTab === i && !modifiedExamples[i]
-                  ? 'var(--gemini-accent)'
-                  : 'var(--gemini-bg)',
-                color: activeExampleTab === i && !modifiedExamples[i]
-                  ? 'var(--gemini-accent-text)'
-                  : 'var(--gemini-text-secondary)',
-                border: `1px solid ${activeExampleTab === i && !modifiedExamples[i]
-                  ? 'transparent'
-                  : 'var(--gemini-border-light)'}`,
-              }}
-            >
-              载入示例 {i + 1}
-            </button>
-          ))
-        ) : (
-          <span className="text-xs" style={{ color: 'var(--gemini-text-disabled)' }}>该题目未提供示例</span>
-        )}
-        {isCustomTest && (
-          <span className="text-xs ml-2" style={{ color: 'var(--gemini-warning)' }}>
-            自定义输入
-          </span>
-        )}
-      </div>
-    </div>
+    <ProblemTestInput
+      examples={problem.examples}
+      activeExampleTab={activeExampleTab}
+      modifiedExamples={modifiedExamples}
+      value={currentTestInput}
+      isCustomTest={isCustomTest}
+      onChange={handleTestInputChange}
+      onLoadExample={loadExampleInput}
+    />
   );
 
   // ---- 运行结果区域 ----
@@ -497,161 +287,51 @@ const ProblemDetail: React.FC = () => {
       />
 
       {/* 全屏编辑器（保留原全屏行为） */}
-      {isEditorFullscreen && createPortal(
-        <div className="fixed inset-0 z-[99999]" style={{ backgroundColor: 'var(--gemini-surface)' }}>
-          <button
-            onClick={() => {
-              document.exitFullscreen();
-              setIsEditorFullscreen(false);
-            }}
-            className="absolute bottom-4 right-4 z-[100000] px-4 py-2 rounded-full transition-colors"
-            style={{ backgroundColor: 'var(--gemini-accent)', color: 'var(--gemini-accent-text)' }}
-          >
-            <Minimize2 className="w-4 h-4 inline mr-2" />
-            退出全屏
-          </button>
-          <CodeEditor value={code} onChange={setCode} language={language} height="100vh" options={editorOptions} theme={ideSettings.theme} />
-        </div>,
-        document.body
-      )}
+      <FullscreenCodeEditor
+        open={isEditorFullscreen}
+        onExit={() => setIsEditorFullscreen(false)}
+        value={code}
+        onChange={setCode}
+        language={language}
+        options={editorOptions}
+        theme={ideSettings.theme}
+      />
 
-      <Drawer
-        title="本题我的提交记录"
-        placement="right"
-        width={Math.min(760, typeof window !== 'undefined' ? window.innerWidth : 760)}
+      <MySubmissionsDrawer
         open={mySubmissionsOpen}
-        onClose={() => {
-          setMySubmissionsOpen(false);
-          setCurrentSubmission(null);
+        onClose={() => setMySubmissionsOpen(false)}
+        submissions={mySubmissions}
+        loading={mySubmissionsLoading}
+        page={mySubmissionsPage}
+        total={mySubmissionsTotal}
+        pageSize={mySubmissionsPageSize}
+        onPageChange={(page) => {
+          setMySubmissionsPage(page);
+          loadMySubmissions(page);
         }}
-        destroyOnClose={false}
-      >
-        {currentSubmission ? (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button icon={<ArrowLeft className="w-4 h-4" />} onClick={() => setCurrentSubmission(null)}>
-                返回提交列表
-              </Button>
-              {currentSubmission.language ? <LanguageBadge language={currentSubmission.language} /> : <Tag>-</Tag>}
-              {currentSubmission.status ? <JudgeStatusBadge status={currentSubmission.status} /> : <Tag>-</Tag>}
-              <span className="text-sm" style={{ color: 'var(--gemini-text-secondary)' }}>
-                {currentSubmission.createTime ? dayjs(currentSubmission.createTime).format('YYYY-MM-DD HH:mm:ss') : '-'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <MetricCard
-                icon={<Clock className="w-4 h-4" />}
-                label="运行时间"
-                value={currentSubmission.time != null ? `${currentSubmission.time} ms` : '暂无'}
-              />
-              <MetricCard
-                icon={<HardDrive className="w-4 h-4" />}
-                label="占用内存"
-                value={currentSubmission.memory != null ? `${currentSubmission.memory} MB` : '暂无'}
-              />
-              <MetricCard
-                icon={<Layers className="w-4 h-4" />}
-                label="通过测试点"
-                value={
-                  currentSubmission.testCount != null && currentSubmission.testCount > 0
-                    ? `${currentSubmission.passCount ?? 0} / ${currentSubmission.testCount}`
-                    : '暂无'
-                }
-              />
-            </div>
-
-            <SubmissionCodeBlock
-              copyPlacement="top-bar"
-              language={currentSubmission.language}
-              code={currentSubmission.code}
-              copySuccessText="代码已复制"
-              copyFailText="复制失败，请手动复制"
-              maxHeight="50vh"
-            />
-          </div>
-        ) : (
-          <>
-            <Table<Submission>
-              columns={mySubmissionColumns}
-              dataSource={mySubmissions}
-              loading={mySubmissionsLoading}
-              rowKey="id"
-            />
-            <PagePagination
-              current={mySubmissionsPage}
-              total={mySubmissionsTotal}
-              pageSize={mySubmissionsPageSize}
-              showQuickJumper={false}
-              onChange={(page) => {
-                setMySubmissionsPage(page);
-                loadMySubmissions(page);
-              }}
-              className="mt-4"
-            />
-          </>
-        )}
-      </Drawer>
+        currentSubmission={currentSubmission}
+        onSubmissionChange={setCurrentSubmission}
+      />
 
       {/* 评论抽屉 */}
-      <Drawer
-        title={(
-          <div className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4" style={{ color: 'var(--gemini-accent-strong)' }} />
-            <span>评论讨论</span>
-            <Tag color="blue">{comments.length}</Tag>
-          </div>
-        )}
-        placement="right"
-        width={Math.min(560, typeof window !== 'undefined' ? window.innerWidth : 560)}
+      <ProblemCommentsDrawer
         open={commentsOpen}
         onClose={() => setCommentsOpen(false)}
-        destroyOnClose={false}
-      >
-        <div className="flex flex-col h-full">
-          <div className="mb-4">
-            {replyTarget && (
-              <div className="flex items-center gap-2 mb-2 text-sm" style={{ color: 'var(--gemini-text-secondary)' }}>
-                回复 @{replyTarget.username}
-                <button onClick={() => setReplyTarget(null)} style={{ color: 'var(--gemini-error)' }}>
-                  取消
-                </button>
-              </div>
-            )}
-            <TextArea
-              rows={4}
-              placeholder="分享你的想法、解题思路或遇到的问题..."
-              value={commentContent}
-              onChange={(e) => setCommentContent(e.target.value)}
-              maxLength={500}
-              className="rounded-2xl"
-            />
-            <div className="flex items-center justify-between mt-2">
-              <span className="text-xs" style={{ color: 'var(--gemini-text-disabled)' }}>{commentContent.length}/500</span>
-              <Button
-                type="primary"
-                onClick={handleSubmitComment}
-                loading={commentSubmitting}
-                style={{ backgroundColor: 'var(--gemini-accent)', color: 'var(--gemini-accent-text)', border: 'none' }}
-              >
-                发表评论
-              </Button>
-            </div>
-          </div>
-          <hr style={{ border: 'none', borderTop: '1px solid var(--gemini-border-light)', margin: '0.75rem 0' }} />
-          <div className="flex-auto overflow-auto">
-            {commentLoading ? (
-              <div className="flex justify-center py-8">
-                <Spin spinning />
-              </div>
-            ) : comments.length ? (
-              renderComments(comments)
-            ) : (
-              <p className="text-center py-8" style={{ color: 'var(--gemini-text-disabled)' }}>还没有评论，快来抢沙发吧！</p>
-            )}
-          </div>
-        </div>
-      </Drawer>
+        comments={comments}
+        loading={commentLoading}
+        content={commentContent}
+        onContentChange={setCommentContent}
+        replyTarget={replyTarget}
+        onCancelReply={() => setReplyTarget(null)}
+        submitting={commentSubmitting}
+        onSubmit={handleSubmitComment}
+        onReply={setReplyTarget}
+        onDelete={handleDeleteComment}
+        currentUserId={userInfo?.id}
+        renderMarkdown={renderMarkdown}
+        highlightedCommentId={highlightedCommentId}
+        commentRefs={commentRefs}
+      />
 
       {/* 答案正确庆祝动画 */}
       <SuccessCelebration

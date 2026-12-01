@@ -27,6 +27,8 @@ export interface Submission {
   memory?: number;
   passCount?: number | null;
   testCount?: number | null;
+  /** 超管/有 submission:view_all 权限时由后端返回；普通选手为 null。 */
+  code?: string;
 }
 
 interface DictData {
@@ -51,6 +53,8 @@ export const useCompetitionSubmissions = () => {
   const [language, setLanguage] = useState<string | null>(null);
   const [statusOptions, setStatusOptions] = useState<{ value: string; label: ReactNode }[]>([]);
   const [languageOptions, setLanguageOptions] = useState<{ value: string; label: ReactNode }[]>([]);
+  const [codeDrawerVisible, setCodeDrawerVisible] = useState(false);
+  const [currentSubmission, setCurrentSubmission] = useState<Submission | null>(null);
   useCompetitionFirstBloodWebSocket(id, passwordVerified);
 
   const pageSize = COMPETITION_SUBMISSIONS_PAGE_SIZE;
@@ -194,6 +198,16 @@ export const useCompetitionSubmissions = () => {
     setLanguage(null);
   };
 
+  const openSubmissionDetail = (record: Submission) => {
+    setCurrentSubmission(record);
+    setCodeDrawerVisible(true);
+  };
+
+  const closeSubmissionDetail = () => {
+    setCodeDrawerVisible(false);
+    setCurrentSubmission(null);
+  };
+
   return {
     id,
     navigate,
@@ -216,5 +230,9 @@ export const useCompetitionSubmissions = () => {
     languageOptions,
     handleVerifyPassword,
     resetFilters,
+    codeDrawerVisible,
+    currentSubmission,
+    openSubmissionDetail,
+    closeSubmissionDetail,
   };
 };
