@@ -4,7 +4,7 @@ import { Lock, List as ListIcon, History } from 'lucide-react';
 import Select from '@/components/ui/select';
 import Input from '@/components/ui/input';
 import { JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badge';
-import { Table, Empty, Spin, Modal } from '@/components';
+import { Table, Empty, EmptyState, Spin, Modal } from '@/components';
 import PagePagination from '@/components/common/page-pagination';
 import { useCompetitionSubmissions, type Submission } from '@/hooks/competition/useCompetitionSubmissions';
 import { formatDateTime } from '@/utils/date';
@@ -123,8 +123,11 @@ const CompetitionSubmissions: React.FC = () => {
   }
 
   return (
-    <div className="w-full" style={{ backgroundColor: 'transparent' }}>
-      <div className="w-full">
+    <div
+      className="flex w-full min-h-[calc(100vh-48px)] flex-col"
+      style={{ backgroundColor: 'transparent', minHeight: 'calc(100vh - 48px)' }}
+    >
+      <div className="flex w-full flex-1 flex-col">
         {/* 比赛基本信息 - Gemini 风格 */}
         <div className="gemini-card mb-6">
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
@@ -147,7 +150,7 @@ const CompetitionSubmissions: React.FC = () => {
 
         {/* 提交记录 - Gemini 风格 */}
         {passwordVerified ? (
-          <div className="gemini-card">
+          <div className="gemini-card flex flex-1 flex-col">
             <div className="flex items-center gap-2 mb-4">
               <History className="w-4 h-4" style={{ color: 'var(--gemini-accent-strong)' }} />
               <span className="font-semibold" style={{ color: 'var(--gemini-text-primary)' }}>比赛提交记录</span>
@@ -181,7 +184,7 @@ const CompetitionSubmissions: React.FC = () => {
             </div>
 
             {submissions.length === 0 ? (
-              <Empty description="暂无提交记录" />
+              <EmptyState icon={<History className="h-12 w-12" />} title="暂无提交记录" />
             ) : (
               <>
                 <Table<Submission>
@@ -203,7 +206,7 @@ const CompetitionSubmissions: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="gemini-card text-center py-12">
+          <div className="gemini-card flex flex-1 items-center justify-center py-12">
             <span style={{ color: 'var(--gemini-text-tertiary)' }}>请输入密码以查看提交记录</span>
           </div>
         )}

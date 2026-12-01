@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Table, Tag, Spin, Empty, Modal, Button, Space, BalloonIcon } from '@/components';
+import { Table, Tag, Spin, Empty, EmptyState, Modal, Button, Space, BalloonIcon } from '@/components';
 import { Trophy, Clock, Lock, List as ListIcon, History } from 'lucide-react';
 import Input from '@/components/ui/input';
 import {
@@ -140,8 +140,11 @@ const CompetitionDetail: React.FC = () => {
   }
 
   return (
-    <div className="w-full" style={{ backgroundColor: 'transparent' }}>
-      <div className="w-full">
+    <div
+      className="flex w-full min-h-[calc(100vh-48px)] flex-col"
+      style={{ backgroundColor: 'transparent', minHeight: 'calc(100vh - 48px)' }}
+    >
+      <div className="flex w-full flex-1 flex-col">
         {/* 比赛基本信息 - Gemini 风格 */}
         <div className="gemini-card mb-6">
           <div className="flex flex-wrap justify-between gap-6">
@@ -238,17 +241,17 @@ const CompetitionDetail: React.FC = () => {
 
         {/* 比赛题目列表 - Gemini 风格 */}
         {passwordVerified ? (
-          <div className="gemini-card">
+          <div className="gemini-card flex flex-1 flex-col">
             <div className="flex items-center gap-2 mb-4">
               <ListIcon className="w-4 h-4" style={{ color: 'var(--gemini-accent-strong)' }} />
               <span className="font-semibold" style={{ color: 'var(--gemini-text-primary)' }}>比赛题目列表</span>
             </div>
             {problemsLoading ? (
-              <div className="flex items-center justify-center py-16">
+              <div className="flex flex-1 items-center justify-center py-16">
                 <Spin spinning />
               </div>
             ) : problems.length === 0 ? (
-              <Empty description="暂无题目" />
+              <EmptyState icon={<ListIcon className="h-12 w-12" />} title="暂无题目" />
             ) : (
               <Table<Problem>
                 columns={problemColumns}
@@ -258,7 +261,7 @@ const CompetitionDetail: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="gemini-card text-center py-12">
+          <div className="gemini-card flex flex-1 items-center justify-center py-12">
             <span style={{ color: 'var(--gemini-text-tertiary)' }}>请输入密码以查看比赛题目</span>
           </div>
         )}
