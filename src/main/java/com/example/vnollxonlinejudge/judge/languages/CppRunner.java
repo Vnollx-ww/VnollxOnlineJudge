@@ -22,10 +22,10 @@ public class CppRunner extends AbstractLanguageRunner {
 
     @Override
     public CompileResult compile(GoJudgeClient.Session session, String code) {
+        // -O2 与主流 OJ 保持一致：选手程序运行速度、TLE 判定才具有可比性。
         return compileWithArtifact(session,
-                new String[]{"/usr/bin/g++", "-std=gnu++23", "-O0", "-pipe", "a.cc", "-o", "a"},
-                DEFAULT_ENV, "a.cc", code, "a",
-                10_000_000_000L, 50);
+                new String[]{"/usr/bin/g++", "-std=gnu++23", "-O2", "-pipe", "a.cc", "-o", "a"},
+                DEFAULT_ENV, "a.cc", code, "a", 10_000_000_000L, 50);
     }
 
     @Override
