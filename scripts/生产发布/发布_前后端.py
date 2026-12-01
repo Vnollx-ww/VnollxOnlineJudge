@@ -341,6 +341,19 @@ def build_gateway_image(gateway_image: str) -> None:
     log.done(msg=f"网关镜像已构建：{gateway_image}")
 
 
+def upload_frontend_assets_to_cos() -> None:
+    """把 dist/assets 上传到 COS；未配置 COS 时跳过，保持旧的纯服务器静态部署。"""
+    uploader = SCRIPT_DIR.parent / "运维脚本" / "upload-frontend-cos.py"
+    if not uploader.is_file() or not ENV_PATH.is_file():
+        return
+    env_text = ENV_PATH.read_text(encoding="utf-8", errors="ignore")
+    if "COS_SECRET_ID=" not in env_text or "COS_SECRET_KEY=" not in env_text:
+        return
+    log.doing("上传前端静态资源到 COS")
+    run([sys.executable, str(uploader)], cwd=ROOT)
+    log.ok("前端静态资源已上传 COS")
+
+
 def build_frontend_dist() -> None:
     log.enter("构建前端生产包")
     if not (FRONTEND_DIR / "node_modules").is_dir():
@@ -809,6 +822,11 @@ def main() -> int:
                 images.append(gateway_image)
             save_images(tar_name, images)
         log.done(next_hint="测试 SSH 并上传")
+
+    # 无论是否 --skip-build，只要本次要发布前端，就把现有 dist 同步到 COS，
+    # 保证服务器上的 index.html 引用到的静态资源一定存在于 COS。
+    if needs_dist:
+        upload_frontend_assets_to_cos()
 
     log.enter("测试 SSH 连接")
     remote_run(

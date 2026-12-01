@@ -72,7 +72,8 @@ const loadMonaco = (): Promise<Monaco> => {
     import('monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution.js'),
     import('monaco-editor/esm/vs/basic-languages/java/java.contribution.js'),
     import('monaco-editor/esm/vs/basic-languages/python/python.contribution.js'),
-    import('monaco-editor/esm/vs/editor/editor.worker.js?worker'),
+    // 内联 worker：生产环境资源从 COS 跨域加载，浏览器不允许跨域 new Worker
+    import('monaco-editor/esm/vs/editor/editor.worker.js?worker&inline'),
   ])
     .then(([monaco, , , , , editorWorker]) => {
       // 基础编辑器 worker 仍保留（链接识别、单词建议等能力需要）。

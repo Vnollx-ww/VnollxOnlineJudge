@@ -71,7 +71,7 @@ const Competitions: React.FC = () => {
             >
               <div className="flex items-center gap-5 min-w-0 flex-1">
                 <img
-                  src="/微信图片_20260509104335_470_9.jpg"
+                  src="/oj-cover.jpg"
                   alt="比赛"
                   className="h-16 w-16 flex-shrink-0 rounded-2xl object-cover"
                 />

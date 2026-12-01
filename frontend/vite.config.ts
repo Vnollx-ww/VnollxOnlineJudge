@@ -2,8 +2,12 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
+// 生产构建把静态资源指向腾讯云 COS（index.html 仍由服务器提供），开发环境走本地根路径。
+const ASSET_BASE_URL = 'https://vnollx-1431221044.cos.ap-chongqing.myqcloud.com/';
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  base: command === 'build' ? ASSET_BASE_URL : '/',
   plugins: [react()],
   
   resolve: {
@@ -101,4 +105,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))
