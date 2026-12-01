@@ -54,6 +54,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     private static final String ERROR_EMAIL_EXISTS = "邮箱已存在";
     private static final String ERROR_NAME_EXISTS = "用户名已存在";
     private static final String ERROR_ORIGIN_PASSWORD_WRONG = "原密码不正确";
+    /** 管理员创建用户时的初始密码；必须和普通注册一样存入 salt + bcrypt，不能依赖数据库默认明文。 */
+    private static final String DEFAULT_USER_PASSWORD = "123456";
     private final UserSolvedProblemService userSolvedProblemService;
     private final RedisService redisService;
     private final OssService ossService;
@@ -312,10 +314,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new BusinessException(ERROR_NAME_EXISTS);
         }
 
+        // 之前依赖数据库默认值（password='123456'、salt=NULL），会导致该账号登录时
+        // BCrypt.hashpw 收到 null salt 抛空指针；这里和注册流程一样生成 salt 并哈希。
+        String salt = generateSalt();
         User user = User.builder()
                 .name(name)
                 .email(email)
                 .identity(identity)
+                .password(hashPasswordWithSalt(DEFAULT_USER_PASSWORD, salt))
+                .salt(salt)
                 .submitCount(0)
                 .passCount(0)
                 .build();
