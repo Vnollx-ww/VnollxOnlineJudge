@@ -176,8 +176,6 @@ public class OiCompetitionSettlementScheduler {
         return switch (displayLanguage) {
             case "Java" -> "java";
             case "Python" -> "python";
-            case "Golang" -> "go";
-            case "JavaScript" -> "javascript";
             default -> "cpp";
         };
     }

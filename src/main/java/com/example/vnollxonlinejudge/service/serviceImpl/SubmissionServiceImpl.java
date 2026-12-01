@@ -165,8 +165,6 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
         return switch (option) {
             case "java" -> "Java";
             case "python" -> "Python";
-            case "go" -> "Golang";
-            case "javascript" -> "JavaScript";
             default -> "C++";
         };
     }

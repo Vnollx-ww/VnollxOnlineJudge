@@ -34,8 +34,6 @@ const getFileExtension = (language: string) => {
   if (language === 'cpp') return 'cpp';
   if (language === 'java') return 'java';
   if (language === 'python') return 'py';
-  if (language === 'go') return 'go';
-  if (language === 'javascript') return 'js';
   return 'txt';
 };
 

@@ -104,31 +104,6 @@ public class Main {
     }
 }
 `,
-  go: `package main
-
-import (
-    "bufio"
-    "fmt"
-    "os"
-)
-
-func main() {
-    in := bufio.NewReader(os.Stdin)
-    out := bufio.NewWriter(os.Stdout)
-    defer out.Flush()
-
-    // 请在此处编写你的代码
-    _ = in
-    fmt.Fprintln(out)
-}
-`,
-  javascript: `const fs = require('fs');
-
-const input = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);
-let idx = 0;
-
-// 请在此处编写你的代码
-`,
 };
 
 const getLanguageTemplate = (language: string) =>
@@ -149,8 +124,6 @@ const buildSubmitLanguageOptions = (data?: DictData[]) => {
 export const getCodeHighlightLanguage = (lang?: string) => {
   if (!lang) return 'plaintext';
   if (lang === 'C++') return 'cpp';
-  if (lang === 'Golang') return 'go';
-  if (lang === 'JavaScript') return 'javascript';
   return lang.toLowerCase();
 };
 
@@ -259,7 +232,6 @@ export const useProblemDetail = () => {
         cpp: 'cpp', 'c++': 'cpp', c: 'cpp',
         python: 'python', py: 'python', python3: 'python',
         java: 'java',
-        go: 'go',
       };
       const mappedLang = langMap[lang.toLowerCase()] || language;
       if (mappedLang !== language) setLanguage(mappedLang);

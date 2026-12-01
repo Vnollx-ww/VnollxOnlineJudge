@@ -106,8 +106,6 @@ export const LANGUAGE_ANTD_COLOR: Record<string, string> = {
   Java: 'orange',
   'C++': 'purple',
   C: 'cyan',
-  Golang: 'cyan',
-  JavaScript: 'gold',
 };
 
 /** 语言 -> 自制徽章 Tone（彻底脱离 antd 时使用） */
@@ -116,8 +114,6 @@ export const LANGUAGE_TONE: Record<string, BadgeTone> = {
   Java: { color: '#c2410c', bg: '#ffedd5' },
   'C++': { color: '#7c3aed', bg: '#ede9fe' },
   C: { color: '#0e7490', bg: '#cffafe' },
-  Golang: { color: '#0e7490', bg: '#cffafe' },
-  JavaScript: { color: '#a16207', bg: '#fef3c7' },
 };
 
 export const getLanguageAntdColor = (lang: string): string =>
@@ -130,7 +126,5 @@ export const getLanguageTone = (lang: string): BadgeTone =>
 export const getCodeHighlightLanguage = (lang?: string): string => {
   if (!lang) return 'plaintext';
   if (lang === 'C++') return 'cpp';
-  if (lang === 'Golang') return 'go';
-  if (lang === 'JavaScript') return 'javascript';
   return lang.toLowerCase();
 };

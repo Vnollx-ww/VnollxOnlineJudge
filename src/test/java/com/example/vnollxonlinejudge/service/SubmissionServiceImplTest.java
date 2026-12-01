@@ -150,7 +150,7 @@ class SubmissionServiceImplTest {
     }
 
     @Test
-    void goLanguageIsStoredAsHistoricalGolangValue() {
+    void removedLanguagesFallBackToCpp() {
         when(submissionMapper.insert(any(Submission.class))).thenReturn(1);
         Submission submission = Submission.builder()
                 .language("go")
@@ -159,7 +159,7 @@ class SubmissionServiceImplTest {
 
         service.addSubmission(submission);
 
-        assertThat(submission.getLanguage()).isEqualTo("Golang");
+        assertThat(submission.getLanguage()).isEqualTo("C++");
     }
 
     @Test

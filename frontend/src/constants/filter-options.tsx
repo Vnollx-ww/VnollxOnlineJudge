@@ -20,9 +20,7 @@ import {
 } from 'lucide-react';
 import cLogo from '@/assets/languages/c.svg';
 import cppLogo from '@/assets/languages/cpp.svg';
-import goLogo from '@/assets/languages/go.svg';
 import javaLogo from '@/assets/languages/java.svg';
-import javascriptLogo from '@/assets/languages/javascript.svg';
 import pythonLogo from '@/assets/languages/python.svg';
 import { getJudgeStatusLabel, getJudgeStatusTone, getLanguageTone } from './badges';
 
@@ -49,10 +47,6 @@ const LANGUAGE_LOGO: Record<string, string> = {
   java: javaLogo,
   python: pythonLogo,
   c: cLogo,
-  go: goLogo,
-  golang: goLogo,
-  javascript: javascriptLogo,
-  js: javascriptLogo,
 };
 
 /** 依次按字典值、展示文案匹配语言 Logo（忽略大小写）。 */

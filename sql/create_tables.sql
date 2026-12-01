@@ -396,8 +396,6 @@ VALUES
 ('SUBMIT_LANGUAGE', 'C++', 'cpp', 1, 'blue', 'primary', 1, 1, 'GNU G++ 编译运行'),
 ('SUBMIT_LANGUAGE', 'Java', 'java', 2, 'orange', 'warning', 0, 1, 'Javac 编译，Java 运行'),
 ('SUBMIT_LANGUAGE', 'Python', 'python', 3, 'green', 'success', 0, 1, 'Python 3 解释执行'),
-('SUBMIT_LANGUAGE', 'Go', 'go', 4, 'cyan', 'primary', 0, 1, 'Golang 编译运行'),
-('SUBMIT_LANGUAGE', 'JavaScript', 'javascript', 5, 'purple', 'primary', 0, 1, 'Node.js 运行'),
 ('JUDGE_RESULT_STATUS', '已保存', '已保存', 0, 'default', 'default', 0, 1, 'OI 赛制已保存，赛后统一评测'),
 ('JUDGE_RESULT_STATUS', '等待评测', '等待评测', 1, 'default', 'default', 1, 1, '提交已入队，等待判题机处理'),
 ('JUDGE_RESULT_STATUS', '评测中', '评测中', 2, 'blue', 'processing', 0, 1, '判题机正在运行评测'),

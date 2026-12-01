@@ -95,8 +95,6 @@ const languageTemplates: Record<string, string> = {
   cpp: `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n\n    // 请在此处编写你的代码\n\n    return 0;\n}\n`,
   python: `# 请在此处编写你的代码\ndef main():\n    pass\n\nif __name__ == \"__main__\":\n    main()\n`,
   java: `import java.io.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        // 请在此处编写你的代码\n    }\n}\n`,
-  go: `package main\n\nimport (\n    \"bufio\"\n    \"fmt\"\n    \"os\"\n)\n\nfunc main() {\n    in := bufio.NewReader(os.Stdin)\n    out := bufio.NewWriter(os.Stdout)\n    defer out.Flush()\n\n    // 请在此处编写你的代码\n    _ = in\n    fmt.Fprintln(out)\n}\n`,
-  javascript: `const fs = require('fs');\n\nconst input = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);\nlet idx = 0;\n\n// 请在此处编写你的代码\n`,
 };
 
 const getLanguageTemplate = (language: string) =>
@@ -487,8 +485,6 @@ export const useCompetitionProblemDetail = () => {
           'C++': 'cpp',
           Java: 'java',
           Python: 'python',
-          Golang: 'go',
-          JavaScript: 'javascript',
         };
         const displayLanguage = data.data?.language || '';
         const mappedLanguage = languageMap[displayLanguage] || displayLanguage;
