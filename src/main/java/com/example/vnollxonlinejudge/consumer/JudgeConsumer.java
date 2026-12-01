@@ -89,6 +89,7 @@ public class JudgeConsumer {
 
         Problem problem = problemService.getById(judgeInfo.getProblemId());
 
+        boolean oiSettlement = Boolean.TRUE.equals(judgeInfo.getOiSettlement());
         JudgeRequest req = new JudgeRequest();
         req.setSubmissionId(judgeInfo.getSnowflakeId());
         req.setProblemId(judgeInfo.getProblemId());
@@ -96,6 +97,8 @@ public class JudgeConsumer {
         req.setCode(judgeInfo.getCode());
         req.setTimeLimit(judgeInfo.getTime());
         req.setMemoryLimit(judgeInfo.getMemory());
+        // OI 按通过的测试点累计计分，必须跑完全部测试点；ACM 保持失败即停
+        req.setCountAllTests(oiSettlement);
         if (problem != null) {
             req.setJudgeMode(problem.getJudgeMode());
             req.setCheckerFile(problem.getCheckerFile());
@@ -117,7 +120,6 @@ public class JudgeConsumer {
                 actualOutput = result.getFiles().getStdout();
             }
         }
-        boolean oiSettlement = Boolean.TRUE.equals(judgeInfo.getOiSettlement());
         boolean competition = judgeInfo.getCompetitionId() != null && judgeInfo.getCompetitionId() != 0;
         // OI 赛后结算需要保留 passCount/testCount 用于计分；ACM 比赛继续隐藏判题细节
         boolean hideJudgeDetail = competition && !oiSettlement;

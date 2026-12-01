@@ -25,81 +25,95 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class OutputCompareModeChunkingTest {
+class OutputCompareModeTest {
 
     @Mock private LanguageRunner runner;
     @TempDir Path tempDir;
 
-    private final List<Integer> chunkSizes = new ArrayList<>();
+    private final List<Integer> batchSizes = new ArrayList<>();
 
     @Test
-    void stopsAtFirstChunkWhenEarlyCaseFails() throws Exception {
+    void acmStopsAtFirstChunkWhenEarlyCaseFails() throws Exception {
         stubRunner(Set.of(0));
 
         RunResult result = new StandardMode().evaluate(context(createCases(12)), JudgeSupport.emptyResult());
 
         assertThat(result.getStatus()).isEqualTo(JudgeStatuses.WRONG_ANSWER);
         assertThat(result.getPassCount()).isZero();
-        assertThat(chunkSizes).containsExactly(5);
+        assertThat(batchSizes).containsExactly(5);
     }
 
     @Test
-    void continuesToNextChunkWhenFirstChunkPasses() throws Exception {
+    void acmContinuesToNextChunkWhenFirstChunkPasses() throws Exception {
         stubRunner(Set.of(5));
 
         RunResult result = new StandardMode().evaluate(context(createCases(12)), JudgeSupport.emptyResult());
 
         assertThat(result.getStatus()).isEqualTo(JudgeStatuses.WRONG_ANSWER);
         assertThat(result.getPassCount()).isEqualTo(5);
-        assertThat(chunkSizes).containsExactly(5, 7);
+        assertThat(batchSizes).containsExactly(5, 7);
     }
 
     @Test
-    void allPassReturnsAcceptedWithFullPassCount() throws Exception {
+    void acmAllPassReturnsAcceptedWithFullPassCount() throws Exception {
         stubRunner(Set.of());
 
         RunResult result = new StandardMode().evaluate(context(createCases(12)), JudgeSupport.emptyResult());
 
         assertThat(result.getStatus()).isEqualTo(JudgeStatuses.ACCEPTED);
         assertThat(result.getPassCount()).isEqualTo(12);
-        assertThat(chunkSizes).containsExactly(5, 7);
+        assertThat(batchSizes).containsExactly(5, 7);
     }
 
     @Test
-    void processFailureStopsExecutionAndKeepsPassCount() throws Exception {
-        when(runner.runBatch(any(), anyString(), anyString(), anyList(), anyLong(), anyLong()))
-                .thenAnswer(invocation -> {
-                    List<String> inputs = invocation.getArgument(3);
-                    chunkSizes.add(inputs.size());
-                    List<GoJudgeResult> results = new ArrayList<>(inputs.size());
-                    for (String input : inputs) {
-                        int index = Integer.parseInt(input.substring("input-".length()));
-                        GoJudgeResult result = new GoJudgeResult();
-                        result.setTime(1_000_000L);
-                        result.setMemory(1024L);
-                        if (index == 2) {
-                            result.setStatus("Time Limit Exceeded");
-                        } else {
-                            result.setStatus("Accepted");
-                            result.setFiles(Map.of("stdout", "answer-" + index));
-                        }
-                        results.add(result);
-                    }
-                    return results;
-                });
+    void acmProcessFailureStopsExecutionAndKeepsPassCount() throws Exception {
+        stubProcessFailure(2);
 
         RunResult result = new StandardMode().evaluate(context(createCases(12)), JudgeSupport.emptyResult());
 
         assertThat(result.getStatus()).isEqualTo(JudgeStatuses.TIME_LIMIT);
         assertThat(result.getPassCount()).isEqualTo(2);
-        assertThat(chunkSizes).containsExactly(5);
+        assertThat(batchSizes).containsExactly(5);
+    }
+
+    @Test
+    void oiRunsAllChunksAndCountsAllPassedTests() throws Exception {
+        stubRunner(Set.of(2));
+
+        RunResult result = new StandardMode().evaluate(context(createCases(12), true), JudgeSupport.emptyResult());
+
+        assertThat(result.getStatus()).isEqualTo(JudgeStatuses.WRONG_ANSWER);
+        assertThat(result.getPassCount()).isEqualTo(11);
+        assertThat(batchSizes).containsExactly(5, 7);
+    }
+
+    @Test
+    void oiCountsPassesAcrossMultipleFailures() throws Exception {
+        stubRunner(Set.of(2, 7));
+
+        RunResult result = new StandardMode().evaluate(context(createCases(12), true), JudgeSupport.emptyResult());
+
+        assertThat(result.getStatus()).isEqualTo(JudgeStatuses.WRONG_ANSWER);
+        assertThat(result.getPassCount()).isEqualTo(10);
+        assertThat(batchSizes).containsExactly(5, 7);
+    }
+
+    @Test
+    void oiKeepsCountingAfterProcessFailure() throws Exception {
+        stubProcessFailure(2);
+
+        RunResult result = new StandardMode().evaluate(context(createCases(12), true), JudgeSupport.emptyResult());
+
+        assertThat(result.getStatus()).isEqualTo(JudgeStatuses.TIME_LIMIT);
+        assertThat(result.getPassCount()).isEqualTo(11);
+        assertThat(batchSizes).containsExactly(5, 7);
     }
 
     private void stubRunner(Set<Integer> wrongCases) {
         when(runner.runBatch(any(), anyString(), anyString(), anyList(), anyLong(), anyLong()))
                 .thenAnswer(invocation -> {
                     List<String> inputs = invocation.getArgument(3);
-                    chunkSizes.add(inputs.size());
+                    batchSizes.add(inputs.size());
                     List<GoJudgeResult> results = new ArrayList<>(inputs.size());
                     for (String input : inputs) {
                         int index = Integer.parseInt(input.substring("input-".length()));
@@ -109,6 +123,29 @@ class OutputCompareModeChunkingTest {
                         result.setTime(1_000_000L);
                         result.setMemory(1024L);
                         result.setFiles(Map.of("stdout", stdout));
+                        results.add(result);
+                    }
+                    return results;
+                });
+    }
+
+    private void stubProcessFailure(int failingIndex) {
+        when(runner.runBatch(any(), anyString(), anyString(), anyList(), anyLong(), anyLong()))
+                .thenAnswer(invocation -> {
+                    List<String> inputs = invocation.getArgument(3);
+                    batchSizes.add(inputs.size());
+                    List<GoJudgeResult> results = new ArrayList<>(inputs.size());
+                    for (String input : inputs) {
+                        int index = Integer.parseInt(input.substring("input-".length()));
+                        GoJudgeResult result = new GoJudgeResult();
+                        result.setTime(1_000_000L);
+                        result.setMemory(1024L);
+                        if (index == failingIndex) {
+                            result.setStatus("Time Limit Exceeded");
+                        } else {
+                            result.setStatus("Accepted");
+                            result.setFiles(Map.of("stdout", "answer-" + index));
+                        }
                         results.add(result);
                     }
                     return results;
@@ -128,8 +165,12 @@ class OutputCompareModeChunkingTest {
     }
 
     private JudgeContext context(List<TestCase> cases) {
+        return context(cases, false);
+    }
+
+    private JudgeContext context(List<TestCase> cases, boolean countAllTests) {
         return new JudgeContext(
                 null, runner, "code", "artifact", cases,
-                1_000_000_000L, 256L * 1024 * 1024, 1000L, 1e-4, null, null);
+                1_000_000_000L, 256L * 1024 * 1024, 1000L, 1e-4, null, null, countAllTests);
     }
 }

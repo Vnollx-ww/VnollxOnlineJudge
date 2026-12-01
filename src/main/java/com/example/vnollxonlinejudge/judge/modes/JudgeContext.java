@@ -19,6 +19,7 @@ public record JudgeContext(
         long timeLimitMs,
         double floatTolerance,
         String checkerFile,
-        JudgeDataService dataService
+        JudgeDataService dataService,
+        boolean countAllTests
 ) {
 }

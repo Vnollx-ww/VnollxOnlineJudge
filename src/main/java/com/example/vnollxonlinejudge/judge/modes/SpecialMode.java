@@ -42,8 +42,10 @@ public class SpecialMode implements JudgeMode {
         }
 
         String checkerId = compile.artifactId();
+        boolean countAll = context.countAllTests();
         try {
-            int index = 1;
+            int passCount = 0;
+            boolean failed = false;
             for (TestCase testCase : context.cases()) {
                 String inputText = JudgeSupport.readText(testCase.input());
                 GoJudgeResult run = context.runner().run(
@@ -51,34 +53,48 @@ public class SpecialMode implements JudgeMode {
                         context.cpuLimitNs(), context.memoryLimitBytes());
                 JudgeSupport.accumulate(result, run);
 
+                boolean casePassed = false;
                 String rawStatus = run.getStatus() == null ? "" : run.getStatus();
                 if (!"Accepted".equals(rawStatus)) {
-                    JudgeStatuses.applyPostProcessing(result, rawStatus,
-                            context.timeLimitMs(), context.memoryLimitBytes());
-                    result.setFiles(JudgeSupport.filesOf(run));
-                    result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
-                    return result;
+                    if (!failed) {
+                        JudgeStatuses.applyPostProcessing(result, rawStatus,
+                                context.timeLimitMs(), context.memoryLimitBytes());
+                        result.setFiles(JudgeSupport.filesOf(run));
+                        result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
+                        failed = true;
+                    }
+                } else {
+                    String participantOutput = run.stdout();
+                    GoJudgeResult checkerResult = runChecker(
+                            context.session(), checkerId, inputText, participantOutput);
+                    int exitStatus = checkerResult.getExitStatus() == null ? 0 : checkerResult.getExitStatus();
+                    if (!"Accepted".equals(checkerResult.getStatus()) || exitStatus != 0) {
+                        if (!failed) {
+                            result.setStatus(JudgeStatuses.WRONG_ANSWER);
+                            RunResult.Files files = new RunResult.Files();
+                            files.setStdout(participantOutput);
+                            files.setStderr(CHECKER_WA_MESSAGE);
+                            result.setFiles(files);
+                            result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
+                            failed = true;
+                        }
+                    } else {
+                        casePassed = true;
+                    }
                 }
 
-                String participantOutput = run.stdout();
-                GoJudgeResult checkerResult = runChecker(
-                        context.session(), checkerId, inputText, participantOutput);
-                int exitStatus = checkerResult.getExitStatus() == null ? 0 : checkerResult.getExitStatus();
-                if (!"Accepted".equals(checkerResult.getStatus()) || exitStatus != 0) {
-                    result.setStatus(JudgeStatuses.WRONG_ANSWER);
-                    RunResult.Files files = new RunResult.Files();
-                    files.setStdout(participantOutput);
-                    files.setStderr(CHECKER_WA_MESSAGE);
-                    result.setFiles(files);
-                    result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
+                if (casePassed) {
+                    passCount++;
+                }
+                result.setPassCount(passCount);
+                if (!casePassed && !countAll) {
                     return result;
                 }
-
-                result.setPassCount(index);
-                index++;
             }
-            // 所有测试点通过：显式标记 AC，避免 status 为 null 被前端显示为“未知状态”
-            result.setStatus(JudgeStatuses.ACCEPTED);
+            // OI 计分下失败的提交也会跑完全部测试点；全部通过时显式标记 AC
+            if (!failed) {
+                result.setStatus(JudgeStatuses.ACCEPTED);
+            }
             return result;
         } finally {
             context.session().deleteFile(checkerId);

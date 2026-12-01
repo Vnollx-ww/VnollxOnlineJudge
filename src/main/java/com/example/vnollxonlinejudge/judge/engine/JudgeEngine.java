@@ -84,7 +84,7 @@ public class JudgeEngine {
                             request.getFloatTolerance() != null
                                     ? request.getFloatTolerance()
                                     : config.getDefaultFloatTolerance(),
-                            request.getCheckerFile(), dataService);
+                            request.getCheckerFile(), dataService, request.isCountAllTests());
                     return mode.evaluate(context, result);
                 } finally {
                     session.deleteFile(artifactId);

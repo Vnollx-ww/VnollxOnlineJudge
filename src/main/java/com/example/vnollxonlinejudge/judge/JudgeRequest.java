@@ -15,4 +15,6 @@ public class JudgeRequest {
     private String judgeMode = "standard";
     private Double floatTolerance;
     private String checkerFile;
+    /** true 表示按测试点累计得分（OI 赛后结算）：跑完全部测试点，统计所有通过的点。 */
+    private boolean countAllTests;
 }
