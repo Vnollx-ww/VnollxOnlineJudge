@@ -12,14 +12,16 @@ export default defineConfig({
     },
   },
 
-  // dev 下让 esbuild 预打包 Monaco，避免按需切几百个 module 导致刷新冷启动巨慢
+  // dev 下让 esbuild 预打包 Monaco，避免按需切几百个 module 导致刷新冷启动巨慢。
+  // 只预打包实际使用的语言包（C++/Java/Python），不再引入 JSON/CSS/HTML/TS 语言服务。
   optimizeDeps: {
     include: [
-      'monaco-editor/esm/vs/editor/editor.api',
-      'monaco-editor/esm/vs/editor/editor.worker?worker',
-      'monaco-editor/esm/vs/language/json/json.worker?worker',
-      'monaco-editor/esm/vs/language/css/css.worker?worker',
-      'monaco-editor/esm/vs/language/html/html.worker?worker',
+      'monaco-editor/esm/vs/editor/editor.api.js',
+      'monaco-editor/esm/vs/editor/editor.all.js',
+      'monaco-editor/esm/vs/editor/editor.worker.js?worker',
+      'monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution.js',
+      'monaco-editor/esm/vs/basic-languages/java/java.contribution.js',
+      'monaco-editor/esm/vs/basic-languages/python/python.contribution.js',
     ],
   },
   

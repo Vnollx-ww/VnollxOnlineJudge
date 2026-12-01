@@ -1,11 +1,19 @@
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
+import cpp from 'react-syntax-highlighter/dist/esm/languages/prism/cpp';
+import java from 'react-syntax-highlighter/dist/esm/languages/prism/java';
+import python from 'react-syntax-highlighter/dist/esm/languages/prism/python';
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Copy, Check } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import type { CSSProperties } from 'react';
 import { copyTextToClipboard } from '@/utils/clipboard';
-import { getCodeHighlightLanguage } from '@/constants/badges';
+import { resolveHighlightLanguage } from '@/lib/highlight';
+
+// 只注册比赛实际支持的语言，避免把 Prism 的全量语言包打进产物
+SyntaxHighlighter.registerLanguage('cpp', cpp);
+SyntaxHighlighter.registerLanguage('java', java);
+SyntaxHighlighter.registerLanguage('python', python);
 
 export type SubmissionCodeBlockProps = {
   language?: string;
@@ -62,7 +70,7 @@ export default function SubmissionCodeBlock({
       style={{ background: 'hsl(230, 1%, 98%)', ...(fillHeight ? {} : { maxHeight }) }}
     >
       <SyntaxHighlighter
-        language={getCodeHighlightLanguage(language)}
+        language={resolveHighlightLanguage(language)}
         style={oneLight}
         showLineNumbers
         customStyle={{ margin: 0, borderRadius: 0, fontSize: 14, minHeight: '100%' }}

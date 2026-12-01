@@ -3,8 +3,8 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import hljs from 'highlight.js';
 import katex from 'katex';
+import { highlightCodeBlock } from '@/lib/highlight';
 import { solutionApi } from '@/lib';
 import { isAuthenticated } from '@/utils/auth';
 
@@ -88,7 +88,7 @@ export const useSolutionDetail = () => {
   useEffect(() => {
     if (!contentRef.current || loading) return;
     contentRef.current.querySelectorAll('pre code').forEach((block) => {
-      hljs.highlightElement(block as HTMLElement);
+      highlightCodeBlock(block as HTMLElement);
     });
     const codeBlocks = contentRef.current.querySelectorAll('pre');
     codeBlocks.forEach((pre) => {

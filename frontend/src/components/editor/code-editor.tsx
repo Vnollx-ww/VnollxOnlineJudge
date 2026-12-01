@@ -63,8 +63,25 @@ let preloadStarted = false;
 const loadMonaco = (): Promise<Monaco> => {
   if (monacoPromise) return monacoPromise;
 
-  monacoPromise = import('monaco-editor')
-    .then((monaco) => monaco as unknown as Monaco)
+  // 按需引入：只打包用到的语言（C++/Java/Python）+ 全部编辑器功能。
+  // 不引入 monaco-editor 的默认入口（editor.main），避免把 JSON/CSS/HTML/TypeScript
+  // 语言服务（含 6.7MB 的 ts.worker）一起打进产物。
+  monacoPromise = Promise.all([
+    import('monaco-editor/esm/vs/editor/editor.api.js'),
+    import('monaco-editor/esm/vs/editor/editor.all.js'),
+    import('monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution.js'),
+    import('monaco-editor/esm/vs/basic-languages/java/java.contribution.js'),
+    import('monaco-editor/esm/vs/basic-languages/python/python.contribution.js'),
+    import('monaco-editor/esm/vs/editor/editor.worker.js?worker'),
+  ])
+    .then(([monaco, , , , , editorWorker]) => {
+      // 基础编辑器 worker 仍保留（链接识别、单词建议等能力需要）。
+      // 语言服务 worker 随语言包一起被裁掉了。
+      (self as unknown as { MonacoEnvironment?: unknown }).MonacoEnvironment = {
+        getWorker: () => new editorWorker.default(),
+      };
+      return monaco as unknown as Monaco;
+    })
     .catch((error) => {
       monacoPromise = null;
       throw error;

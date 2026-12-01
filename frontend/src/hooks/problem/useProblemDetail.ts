@@ -121,12 +121,6 @@ const buildSubmitLanguageOptions = (data?: DictData[]) => {
   return options;
 };
 
-export const getCodeHighlightLanguage = (lang?: string) => {
-  if (!lang) return 'plaintext';
-  if (lang === 'C++') return 'cpp';
-  return lang.toLowerCase();
-};
-
 export const MY_SUBMISSIONS_PAGE_SIZE = 10;
 
 export const useProblemDetail = () => {

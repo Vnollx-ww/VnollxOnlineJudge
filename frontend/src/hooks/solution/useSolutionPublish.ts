@@ -3,8 +3,8 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import hljs from 'highlight.js';
 import katex from 'katex';
+import { highlightCodeBlock } from '@/lib/highlight';
 import { problemApi, solutionApi } from '@/lib';
 import { isAuthenticated } from '@/utils/auth';
 
@@ -98,7 +98,7 @@ export const useSolutionPublish = () => {
     if (previewVisible) {
       setTimeout(() => {
         document.querySelectorAll('.preview-content pre code').forEach((block) => {
-          hljs.highlightElement(block as HTMLElement);
+          highlightCodeBlock(block as HTMLElement);
         });
       }, 100);
     }

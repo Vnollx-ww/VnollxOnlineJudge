@@ -122,9 +122,3 @@ export const getLanguageAntdColor = (lang: string): string =>
 export const getLanguageTone = (lang: string): BadgeTone =>
   LANGUAGE_TONE[lang] || TONE_NEUTRAL;
 
-/** 把界面语言名转为 react-syntax-highlighter 所需的语言 ID */
-export const getCodeHighlightLanguage = (lang?: string): string => {
-  if (!lang) return 'plaintext';
-  if (lang === 'C++') return 'cpp';
-  return lang.toLowerCase();
-};
