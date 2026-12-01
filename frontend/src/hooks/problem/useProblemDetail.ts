@@ -645,7 +645,7 @@ export const useProblemDetail = () => {
               ? undefined
               : {
                   input: data.data.input ?? currentTestInput,
-                  expected: data.data.expectedOutput ?? (matchedExample?.output ?? currentExample.output ?? ''),
+                  expected: data.data.expectedOutput ?? (matchedExample?.output ?? currentExample?.output ?? ''),
                   actual: data.data.actualOutput ?? '',
                 },
           });
