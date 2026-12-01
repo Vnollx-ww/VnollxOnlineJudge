@@ -2,6 +2,7 @@ package com.example.vnollxonlinejudge.consumer;
 
 import com.example.vnollxonlinejudge.judge.JudgeRequest;
 import com.example.vnollxonlinejudge.judge.JudgeStatusDescriber;
+import com.example.vnollxonlinejudge.judge.JudgeSupport;
 import com.example.vnollxonlinejudge.judge.engine.JudgeEngine;
 import com.example.vnollxonlinejudge.model.entity.JudgeInfo;
 import com.example.vnollxonlinejudge.model.entity.Problem;
@@ -130,7 +131,7 @@ public class JudgeConsumer {
         if (!competition && !"答案正确".equals(result.getStatus())) {
             pushCaseInput = result.getCaseInput();
             pushCaseExpected = result.getCaseExpected();
-            pushActualOutput = truncate(actualOutput, 400);
+            pushActualOutput = truncate(actualOutput, JudgeSupport.CASE_DETAIL_MAX_CHARS);
         }
         boolean updated = submissionService.updateSubmissionJudgeStatusBySnowflake(
                 judgeInfo.getSnowflakeId(),

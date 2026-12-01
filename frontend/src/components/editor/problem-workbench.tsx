@@ -6,7 +6,7 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
-import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 export interface WorkbenchTab {
   key: string;
@@ -264,28 +264,17 @@ const ProblemWorkbench: React.FC<ProblemWorkbenchProps> = ({
           {/* 编辑器主体 */}
           <div className="flex-auto min-h-0 overflow-hidden">{editor}</div>
 
-          {/* 横向分割条 */}
+          {/* 横向分割条：视觉隐藏，仅保留拖拽调整高度的热区 */}
           <div
             role="separator"
             aria-orientation="horizontal"
             onMouseDown={bottomCollapsed ? undefined : startDrag('h')}
-            className={`flex-none flex items-center justify-center select-none group border-t ${
+            className={`flex-none select-none ${
               bottomCollapsed ? '' : 'cursor-row-resize'
             }`}
-            style={{
-              height: 6,
-              backgroundColor: 'var(--gemini-bg, #f7f8fa)',
-              borderColor: 'var(--gemini-border-light, #e5e7eb)',
-            }}
+            style={{ height: 6, backgroundColor: 'transparent' }}
             title={bottomCollapsed ? '' : '拖动调整高度'}
-          >
-            {!bottomCollapsed && (
-              <div
-                className="h-[2px] w-12 rounded-full transition-colors group-hover:opacity-100 opacity-50"
-                style={{ backgroundColor: 'var(--gemini-border, #cbd5e1)' }}
-              />
-            )}
-          </div>
+          />
 
           {/* 底部 Tab 栏 */}
           <div
@@ -356,12 +345,6 @@ const ProblemWorkbench: React.FC<ProblemWorkbenchProps> = ({
               {resolvedPrimary && (
                 <div className="flex-none flex items-center">{resolvedPrimary}</div>
               )}
-              <span
-                className="hidden sm:inline-flex items-center text-xs flex-none"
-                style={{ color: 'var(--gemini-text-disabled, #9ca3af)' }}
-              >
-                <GripVertical className="w-3 h-3" />
-              </span>
             </div>
             {!bottomCollapsed && (
               <div className="flex-auto min-h-0 flex flex-col px-2 py-2">

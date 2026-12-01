@@ -62,6 +62,8 @@ export interface Submission {
   time?: number | null;
   memory?: number | null;
   code?: string;
+  passCount?: number | null;
+  testCount?: number | null;
 }
 
 export interface LanguageOption {
@@ -205,7 +207,7 @@ export const useProblemDetail = () => {
   const currentSnowflakeIdRef = useRef<string | null>(null);
   const pendingJudgeMessagesRef = useRef<Record<string, JudgeMessage[]>>({});
   const [isEditorFullscreen, setIsEditorFullscreen] = useState(false);
-  const [ideSettings, setIdeSettings] = useState<OnlineIdeSettings>({ fontSize: 14, wordWrap: true, theme: 'dark' });
+  const [ideSettings, setIdeSettings] = useState<OnlineIdeSettings>({ fontSize: 14, wordWrap: true, theme: 'light' });
   const [highlightedCommentId, setHighlightedCommentId] = useState<number | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
   const commentRefs = useRef<Record<number, HTMLDivElement | null>>({});

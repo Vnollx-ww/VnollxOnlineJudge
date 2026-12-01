@@ -11,6 +11,7 @@ import {
   History,
   Clock,
   HardDrive,
+  Layers,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import 'highlight.js/styles/github.css';
@@ -205,6 +206,20 @@ const ProblemDetail: React.FC = () => {
       key: 'status',
       width: 130,
       render: (status: string) => <JudgeStatusBadge status={status} />,
+    },
+    {
+      title: '测试点',
+      key: 'testcase',
+      width: 100,
+      align: 'center' as const,
+      render: (_: unknown, record: Submission) =>
+        record.testCount != null && record.testCount > 0 ? (
+          <span style={{ color: 'var(--gemini-text-secondary)' }}>
+            {record.passCount ?? 0}/{record.testCount}
+          </span>
+        ) : (
+          <span style={{ color: 'var(--gemini-text-disabled)' }}>—</span>
+        ),
     },
     {
       title: '提交时间',
@@ -525,7 +540,7 @@ const ProblemDetail: React.FC = () => {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <MetricCard
                 icon={<Clock className="w-4 h-4" />}
                 label="运行时间"
@@ -535,6 +550,15 @@ const ProblemDetail: React.FC = () => {
                 icon={<HardDrive className="w-4 h-4" />}
                 label="占用内存"
                 value={currentSubmission.memory != null ? `${currentSubmission.memory} MB` : '暂无'}
+              />
+              <MetricCard
+                icon={<Layers className="w-4 h-4" />}
+                label="通过测试点"
+                value={
+                  currentSubmission.testCount != null && currentSubmission.testCount > 0
+                    ? `${currentSubmission.passCount ?? 0} / ${currentSubmission.testCount}`
+                    : '暂无'
+                }
               />
             </div>
 

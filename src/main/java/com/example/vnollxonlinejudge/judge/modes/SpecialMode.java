@@ -56,7 +56,7 @@ public class SpecialMode implements JudgeMode {
                     JudgeStatuses.applyPostProcessing(result, rawStatus,
                             context.timeLimitMs(), context.memoryLimitBytes());
                     result.setFiles(JudgeSupport.filesOf(run));
-                    result.setCaseInput(JudgeSupport.truncate(inputText, 200));
+                    result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
                     return result;
                 }
 
@@ -70,7 +70,7 @@ public class SpecialMode implements JudgeMode {
                     files.setStdout(participantOutput);
                     files.setStderr(CHECKER_WA_MESSAGE);
                     result.setFiles(files);
-                    result.setCaseInput(JudgeSupport.truncate(inputText, 200));
+                    result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
                     return result;
                 }
 

@@ -44,9 +44,9 @@ public abstract class OutputCompareMode implements JudgeMode {
                 JudgeStatuses.applyPostProcessing(result, rawStatus,
                         context.timeLimitMs(), context.memoryLimitBytes());
                 result.setFiles(JudgeSupport.filesOf(run));
-                result.setCaseInput(JudgeSupport.truncate(inputText, 200));
+                result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
                 result.setCaseExpected(JudgeSupport.truncate(
-                        OutputComparator.normalizeLineEndings(JudgeSupport.readText(testCase.output())), 400));
+                        OutputComparator.normalizeLineEndings(JudgeSupport.readText(testCase.output())), JudgeSupport.CASE_DETAIL_MAX_CHARS));
                 return result;
             }
 
@@ -58,8 +58,8 @@ public abstract class OutputCompareMode implements JudgeMode {
                 files.setStdout(actual);
                 files.setStderr("");
                 result.setFiles(files);
-                result.setCaseInput(JudgeSupport.truncate(inputText, 200));
-                result.setCaseExpected(JudgeSupport.truncate(expected, 400));
+                result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
+                result.setCaseExpected(JudgeSupport.truncate(expected, JudgeSupport.CASE_DETAIL_MAX_CHARS));
                 return result;
             }
 

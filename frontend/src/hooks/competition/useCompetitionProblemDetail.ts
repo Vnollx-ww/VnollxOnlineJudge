@@ -145,7 +145,7 @@ export const useCompetitionProblemDetail = () => {
   const [finishCompetitionModalOpen, setFinishCompetitionModalOpen] = useState(false);
   const currentSnowflakeIdRef = useRef<string | null>(null);
   const [isEditorFullscreen, setIsEditorFullscreen] = useState(false);
-  const [ideSettings, setIdeSettings] = useState<OnlineIdeSettings>({ fontSize: 14, wordWrap: true, theme: 'dark' });
+  const [ideSettings, setIdeSettings] = useState<OnlineIdeSettings>({ fontSize: 14, wordWrap: true, theme: 'light' });
   const [showCelebration, setShowCelebration] = useState(false);
   const [activeBottomTab, setActiveBottomTab] = useState<'result' | 'input'>('result');
   const [commentsOpen, setCommentsOpen] = useState(false);

@@ -7,6 +7,7 @@ interface Monaco {
     create: (container: HTMLElement, options: Record<string, unknown>) => MonacoEditor;
     setModelLanguage: (model: unknown, language: string) => void;
     setTheme: (theme: string) => void;
+    defineTheme: (themeName: string, themeData: Record<string, unknown>) => void;
   };
   languages: {
     CompletionItemKind: Record<string, number>;
@@ -91,6 +92,76 @@ const normalizeLanguage = (lang?: string): string => {
   if (lang === 'javascript') return 'javascript';
   return lang;
 };
+
+// ---- 浅色主题：配色参考提交记录代码块使用的 oneLight 主题 ----
+const ONE_LIGHT_THEME = 'one-light';
+
+const ONE_LIGHT_DEFINITION = {
+  base: 'vs',
+  inherit: false,
+  rules: [
+    { token: '', foreground: '383a42' },
+    { token: 'comment', foreground: 'a0a1a7', fontStyle: 'italic' },
+    { token: 'comment.doc', foreground: 'a0a1a7', fontStyle: 'italic' },
+    { token: 'keyword', foreground: 'a626a4' },
+    { token: 'keyword.control', foreground: 'a626a4' },
+    { token: 'number', foreground: 'b76b01' },
+    { token: 'number.float', foreground: 'b76b01' },
+    { token: 'number.hex', foreground: 'b76b01' },
+    { token: 'constant', foreground: 'b76b01' },
+    { token: 'type', foreground: 'b76b01' },
+    { token: 'type.identifier', foreground: 'b76b01' },
+    { token: 'string', foreground: '50a14f' },
+    { token: 'string.escape', foreground: 'e45649' },
+    { token: 'regexp', foreground: '50a14f' },
+    { token: 'identifier', foreground: '383a42' },
+    { token: 'operator', foreground: '4078f2' },
+    { token: 'delimiter', foreground: '383a42' },
+    { token: 'delimiter.bracket', foreground: '383a42' },
+    { token: 'predefined', foreground: '4078f2' },
+    { token: 'predefined_types', foreground: '4078f2' },
+    { token: 'function', foreground: '4078f2' },
+    { token: 'tag', foreground: 'e45649' },
+    { token: 'attribute.name', foreground: 'b76b01' },
+    { token: 'attribute.value', foreground: '50a14f' },
+    { token: 'annotation', foreground: '4078f2' },
+  ],
+  colors: {
+    'editor.background': '#fafafa',
+    'editor.foreground': '#383a42',
+    'editorLineNumber.foreground': '#9d9e9f',
+    'editorLineNumber.activeForeground': '#383a42',
+    'editorCursor.foreground': '#4078f2',
+    'editor.selectionBackground': '#e5e5e6',
+    'editor.inactiveSelectionBackground': '#ececed',
+    'editor.lineHighlightBackground': '#f2f2f3',
+    'editorIndentGuide.background1': '#e5e5e6',
+    'editorIndentGuide.activeBackground1': '#c7c8ca',
+    'editorWhitespace.foreground': '#d7d8da',
+    'editorBracketMatch.background': '#e5e5e6',
+    'editorBracketMatch.border': '#b76b01',
+    'editorGutter.background': '#fafafa',
+    'editorWidget.background': '#ffffff',
+    'editorWidget.border': '#e5e5e6',
+    'editorSuggestWidget.background': '#ffffff',
+    'editorSuggestWidget.border': '#e5e5e6',
+    'editorSuggestWidget.foreground': '#383a42',
+    'editorSuggestWidget.selectedBackground': '#ececed',
+    'editorSuggestWidget.highlightForeground': '#4078f2',
+    'editorHoverWidget.background': '#ffffff',
+    'editorHoverWidget.border': '#e5e5e6',
+  },
+};
+
+let themeDefined = false;
+
+const ensureTheme = (monaco: Monaco) => {
+  if (themeDefined) return;
+  monaco.editor.defineTheme(ONE_LIGHT_THEME, ONE_LIGHT_DEFINITION);
+  themeDefined = true;
+};
+
+const resolveTheme = (theme: 'light' | 'dark') => (theme === 'dark' ? 'vs-dark' : ONE_LIGHT_THEME);
 
 // 使用全局变量跟踪 provider 安装状态
 let providersInstalled = false;
@@ -572,11 +643,12 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
 
         monacoRef.current = monaco;
         ensureProviders(monaco);
+        ensureTheme(monaco);
 
         const editor = monaco.editor.create(containerRef.current, {
           value: valueRef.current || '',
           language: monacoLanguage,
-          theme: theme === 'dark' ? 'vs-dark' : 'vs',
+          theme: resolveTheme(theme),
           readOnly,
           ...defaultOptions,
           ...options,
@@ -668,52 +740,60 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
 
   useEffect(() => {
     if (monacoRef.current) {
-      monacoRef.current.editor.setTheme(theme === 'dark' ? 'vs-dark' : 'vs');
+      ensureTheme(monacoRef.current);
+      monacoRef.current.editor.setTheme(resolveTheme(theme));
     }
   }, [theme]);
 
+  const isDark = theme === 'dark';
+
   return (
-    <div 
-      className="relative overflow-hidden"
-      style={{ 
+    <div
+      className="relative flex flex-col overflow-hidden"
+      style={{
         height: typeof height === 'number' ? `${height}px` : height,
         width: '100%',
-        backgroundColor: 'var(--gemini-surface)',
-        colorScheme: theme === 'dark' ? 'dark' : 'light',
-        border: '1px solid var(--gemini-border-light)',
-        boxShadow: 'var(--shadow-gemini)'
+        backgroundColor: isDark ? '#1e1e1e' : '#fafafa',
+        colorScheme: isDark ? 'dark' : 'light',
       }}
     >
       {/* Monaco Editor 容器 */}
-      <div 
-        ref={containerRef} 
-        style={{ height: '100%', width: '100%' }} 
+      <div
+        ref={containerRef}
+        className="min-h-0 flex-1"
+        style={{ width: '100%' }}
       />
-      
+
       {/* 加载覆盖层 */}
       {isLoading && (
-        <div 
+        <div
           className="absolute inset-0 backdrop-blur-sm flex items-center justify-center z-10"
-          style={{ backgroundColor: 'rgba(255, 255, 255, 0.95)' }}
+          style={{ backgroundColor: isDark ? 'rgba(30, 30, 30, 0.95)' : 'rgba(250, 250, 250, 0.95)' }}
         >
           <div className="text-center">
             <Loader2 className="w-8 h-8 mx-auto animate-spin" style={{ color: 'var(--gemini-accent-strong)' }} />
-            <div className="mt-3 text-sm" style={{ color: 'var(--gemini-text-secondary)' }}>正在加载代码编辑器...</div>
+            <div className="mt-3 text-sm" style={{ color: isDark ? '#cbd5e1' : 'var(--gemini-text-secondary)' }}>
+              正在加载代码编辑器...
+            </div>
           </div>
         </div>
       )}
+
+      {/* 底部状态栏：固定占位，不再浮在代码上 */}
       {statusBar && !isLoading && (
         <div
-          className="absolute bottom-0 left-0 right-0 h-7 px-3 flex items-center justify-between text-xs border-t"
+          className="flex-none flex h-7 items-center justify-between border-t px-3 text-xs"
           style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.92)',
-            ...(theme === 'dark' ? { backgroundColor: 'rgba(30, 30, 30, 0.92)' } : {}),
-            borderColor: 'var(--gemini-border-light)',
-            color: theme === 'dark' ? '#cbd5e1' : 'var(--gemini-text-secondary)',
+            backgroundColor: isDark ? '#252526' : '#f6f8fa',
+            borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#e5e5e6',
+            color: isDark ? '#cbd5e1' : '#6b7280',
           }}
         >
           <span>
             {monacoLanguage.toUpperCase()} · {editorStats.lines} 行 · {editorStats.characters} 字符
+          </span>
+          <span className="font-mono">
+            行 {editorStats.line}, 列 {editorStats.column}
           </span>
         </div>
       )}

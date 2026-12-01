@@ -1393,15 +1393,16 @@ body {
 }
 
 .markdown-body pre {
-  background-color: var(--gemini-bg);
+  /* 与提交记录代码块保持一致的浅色风格：近白底色、细边框、无阴影 */
+  background-color: #fafafa;
   border: 1px solid var(--gemini-border-light);
   border-radius: 12px;
-  box-shadow: var(--shadow-input);
+  box-shadow: none;
 }
 
 .markdown-body pre code {
   background-color: transparent;
-  color: var(--gemini-text-primary);
+  color: #383a42;
 }
 
 .markdown-body blockquote {

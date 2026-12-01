@@ -146,10 +146,10 @@ public class JudgeEngine {
         if (!"Accepted".equals(rawStatus)) {
             JudgeStatuses.applyPostProcessing(result, rawStatus, timeLimitMs, memoryLimitBytes);
             result.setFiles(JudgeSupport.filesOf(run));
-            result.setCaseInput(JudgeSupport.truncate(inputText, 200));
+            result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
             if (request.getOutputExample() != null) {
                 result.setCaseExpected(JudgeSupport.truncate(
-                        OutputComparator.normalizeLineEndings(request.getOutputExample()), 400));
+                        OutputComparator.normalizeLineEndings(request.getOutputExample()), JudgeSupport.CASE_DETAIL_MAX_CHARS));
             }
             return result;
         }
@@ -159,7 +159,7 @@ public class JudgeEngine {
 
         String actual = OutputComparator.normalizeLineEndings(run.stdout());
         result.getFiles().setStdout(actual);
-        result.setCaseInput(JudgeSupport.truncate(inputText, 200));
+        result.setCaseInput(JudgeSupport.truncate(inputText, JudgeSupport.CASE_DETAIL_MAX_CHARS));
 
         if (request.getOutputExample() == null || request.getOutputExample().isEmpty()) {
             result.setPassCount(1);
@@ -167,7 +167,7 @@ public class JudgeEngine {
         }
 
         String expected = OutputComparator.normalizeLineEndings(request.getOutputExample());
-        result.setCaseExpected(JudgeSupport.truncate(expected, 400));
+        result.setCaseExpected(JudgeSupport.truncate(expected, JudgeSupport.CASE_DETAIL_MAX_CHARS));
         double tolerance = request.getFloatTolerance() != null
                 ? request.getFloatTolerance()
                 : config.getDefaultFloatTolerance();

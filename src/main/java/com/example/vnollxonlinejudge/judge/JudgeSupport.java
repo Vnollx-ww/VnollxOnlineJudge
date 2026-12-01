@@ -10,6 +10,12 @@ import java.nio.file.Path;
 /** 评测流程公共工具。 */
 public final class JudgeSupport {
 
+    /**
+     * 失败用例详情（输入 / 期望输出 / 程序实际输出）随 WebSocket 下发时的最大字符数。
+     * 取足够大的值以便用户对照调试，同时避免超大测试数据拖垮 WebSocket 与前端渲染。
+     */
+    public static final int CASE_DETAIL_MAX_CHARS = 8192;
+
     private JudgeSupport() {}
 
     public static RunResult emptyResult() {

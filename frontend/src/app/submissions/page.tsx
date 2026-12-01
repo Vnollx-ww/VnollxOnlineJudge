@@ -200,7 +200,7 @@ const Submissions: React.FC = () => {
             open={codeDrawerVisible}
             onClose={closeSubmissionDetail}
         >
-          <div className="space-y-5">
+          <div className="flex min-h-full flex-col gap-5">
             {currentSubmission && (
               <>
                 {/* 头部信息 */}
@@ -279,10 +279,11 @@ const Submissions: React.FC = () => {
             )}
 
             <SubmissionCodeBlock
+                fillHeight
+                className="min-h-[18rem]"
                 copyPlacement="top-bar"
                 language={currentSubmission?.language}
                 code={currentSubmission?.code}
-                maxHeight="50vh"
             />
           </div>
         </Drawer>
