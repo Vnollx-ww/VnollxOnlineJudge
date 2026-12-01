@@ -67,4 +67,11 @@ public class Submission {
      */
     @Column(name = "queue_ahead")
     private Integer queueAhead;
+
+    /**
+     * OI 保存去重键：仅 OI 保存记录写入（比赛:题目:用户/队伍），ACM 为 NULL。
+     * 配合唯一索引 uk_submission_oi_dedup 防止并发保存生成重复记录。
+     */
+    @Column(name = "oi_dedup_key")
+    private String oiDedupKey;
 }

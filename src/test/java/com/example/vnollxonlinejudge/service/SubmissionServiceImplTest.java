@@ -192,6 +192,7 @@ class SubmissionServiceImplTest {
 
         service.saveOiSubmission(submission);
 
+        assertThat(submission.getOiDedupKey()).isEqualTo("5:10:U7");
         verify(competitionService).reopenSettlement(5L);
     }
 

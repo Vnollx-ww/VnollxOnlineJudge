@@ -245,7 +245,8 @@ create table submission
     error_info   text             null,
     pass_count   int              null comment '通过的数据组数',
     test_count   int              null comment '总数据组数',
-    queue_ahead  int              null comment '入库时记录的前方排队数快照'
+    queue_ahead  int              null comment '入库时记录的前方排队数快照',
+    oi_dedup_key varchar(80)      null comment 'OI 保存去重键：竞赛:题目:用户/队伍；ACM 为 NULL'
 );
 
 create index submission_snowflake_id_index
@@ -274,6 +275,10 @@ create index submission_competition_id_problem_id_user_id_index
 
 create index submission_competition_id_problem_id_team_id_index
     on submission (competition_id, problem_id, team_id);
+
+-- OI 并发保存去重：同一比赛、题目、参赛者最多一条“已保存”记录；ACM 记录该列为 NULL
+create unique index uk_submission_oi_dedup
+    on submission (oi_dedup_key);
 
 create table competition_team
 (

@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -189,32 +190,70 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
 
     @Override
     public void saveOiSubmission(Submission submission) {
+        String dedupKey = buildOiDedupKey(submission);
+        submission.setOiDedupKey(dedupKey);
         Submission existing = findOiSubmission(submission.getCompetitionId(), submission.getProblemId(),
                 submission.getUserId(), submission.getTeamId());
         if (existing == null) {
-            this.save(submission);
+            try {
+                this.save(submission);
+            } catch (DuplicateKeyException e) {
+                // 并发保存：另一请求已先插入同一参赛者同一题的记录，退化为按去重键更新
+                updateOiSubmissionByDedupKey(dedupKey, submission);
+            }
         } else {
             submission.setId(existing.getId());
             submission.setSnowflakeId(existing.getSnowflakeId());
             LambdaUpdateWrapper<Submission> wrapper = new LambdaUpdateWrapper<>();
-            wrapper.eq(Submission::getId, existing.getId())
-                    .set(Submission::getCode, submission.getCode())
-                    .set(Submission::getLanguage, submission.getLanguage())
-                    .set(Submission::getProblemName, submission.getProblemName())
-                    .set(Submission::getUserName, submission.getUserName())
-                    .set(Submission::getCreateTime, submission.getCreateTime())
-                    .set(Submission::getStatus, submission.getStatus())
-                    .set(Submission::getTime, 0L)
-                    .set(Submission::getMemory, 0L)
-                    .set(Submission::getErrorInfo, null)
-                    .set(Submission::getPassCount, null)
-                    .set(Submission::getTestCount, null)
-                    .set(Submission::getQueueAhead, null);
+            wrapper.eq(Submission::getId, existing.getId());
+            applyOiSubmissionFields(wrapper, submission);
             this.update(wrapper);
         }
         // 保存落库后再处理结算标记：若这条“已保存”晚于结算收尾检查才写入，
         // 比赛会被翻回“未结算”，下一轮结算扫描会重新捡到它，避免永久漏评。
         competitionService.reopenSettlement(submission.getCompetitionId());
+    }
+
+    /** 去重键：同一比赛、题目、参赛者（个人=用户，团队=队伍）只允许一条 OI 保存记录。 */
+    private String buildOiDedupKey(Submission submission) {
+        if (submission.getCompetitionId() == null || submission.getProblemId() == null) {
+            return null;
+        }
+        String participant;
+        if (submission.getTeamId() != null) {
+            participant = "T" + submission.getTeamId();
+        } else if (submission.getUserId() != null) {
+            participant = "U" + submission.getUserId();
+        } else {
+            return null;
+        }
+        return submission.getCompetitionId() + ":" + submission.getProblemId() + ":" + participant;
+    }
+
+    private void updateOiSubmissionByDedupKey(String dedupKey, Submission submission) {
+        if (dedupKey == null) {
+            return;
+        }
+        LambdaUpdateWrapper<Submission> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(Submission::getOiDedupKey, dedupKey);
+        applyOiSubmissionFields(wrapper, submission);
+        this.update(wrapper);
+    }
+
+    private void applyOiSubmissionFields(LambdaUpdateWrapper<Submission> wrapper, Submission submission) {
+        wrapper.set(Submission::getCode, submission.getCode())
+                .set(Submission::getLanguage, submission.getLanguage())
+                .set(Submission::getProblemName, submission.getProblemName())
+                .set(Submission::getUserName, submission.getUserName())
+                .set(Submission::getCreateTime, submission.getCreateTime())
+                .set(Submission::getStatus, submission.getStatus())
+                .set(Submission::getTime, 0L)
+                .set(Submission::getMemory, 0L)
+                .set(Submission::getErrorInfo, null)
+                .set(Submission::getPassCount, null)
+                .set(Submission::getTestCount, null)
+                .set(Submission::getQueueAhead, null)
+                .set(Submission::getOiDedupKey, submission.getOiDedupKey());
     }
 
     @Override
