@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.vnollxonlinejudge.convert.SubmissionConvert;
 import com.example.vnollxonlinejudge.model.base.PermissionCode;
+import com.example.vnollxonlinejudge.model.entity.Competition;
 import com.example.vnollxonlinejudge.model.entity.CompetitionProblem;
 import com.example.vnollxonlinejudge.model.entity.CompetitionTeam;
 import com.example.vnollxonlinejudge.model.entity.JudgeInfo;
@@ -93,10 +94,13 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
             if (submission == null) {
                 throw  new BusinessException("提交记录不存在");
             }
+            Competition competition = null;
             if (isCompetitionSubmission(submission)) {
-                competitionAccessService.requireAccess(submission.getCompetitionId(), requesterUserId);
+                competition = competitionAccessService.requireAccess(submission.getCompetitionId(), requesterUserId);
             }
-            SubmissionVo vo = new SubmissionVo(submission);
+            // IOI 实时按测试点计分，需要让选手在提交记录里看到通过点数
+            boolean keepJudgeDetail = competition != null && "IOI".equalsIgnoreCase(competition.getRule());
+            SubmissionVo vo = new SubmissionVo(submission, keepJudgeDetail);
             if (!canViewCode(submission, requesterUserId, hasViewAll(requesterUserId))) {
                 vo.setCode(null);
             }
@@ -477,11 +481,14 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
     public List<SubmissionVo> getSubmissionList(SubmissionQuery submissionQuery, Long requesterUserId) {
         normalizeQuery(submissionQuery);
         Long competitionId = submissionQuery.getCompetitionId();
+        Competition competition = null;
         if (competitionId != null && competitionId > 0) {
-            competitionAccessService.requireAccess(competitionId, requesterUserId);
+            competition = competitionAccessService.requireAccess(competitionId, requesterUserId);
         } else if (requesterUserId == null) {
             throw new BusinessException("请先登录");
         }
+        // IOI 实时按测试点计分，需要让选手在提交记录里看到通过点数
+        boolean keepJudgeDetail = competition != null && "IOI".equalsIgnoreCase(competition.getRule());
 
         QueryWrapper<Submission> wrapper = buildQueryWrapper(submissionQuery);
         wrapper.orderByDesc("snowflake_id").orderByDesc("id");
@@ -489,11 +496,11 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
         Page<Submission> result = this.page(page, wrapper);
 
         List<Submission> records = result.getRecords();
-        List<SubmissionVo> submissionVos = submissionConvert.toVoList(records);
+        List<SubmissionVo> submissionVos = keepJudgeDetail
+                ? submissionConvert.toVoListKeepingJudgeDetail(records)
+                : submissionConvert.toVoList(records);
         if (competitionId != null && competitionId > 0) {
-            boolean teamCompetition = "TEAM".equalsIgnoreCase(
-                    competitionService.getCompetitionById(competitionId).getParticipantType()
-            );
+            boolean teamCompetition = competition != null && "TEAM".equalsIgnoreCase(competition.getParticipantType());
             if (teamCompetition) {
                 Set<Long> teamIds = records.stream()
                         .map(Submission::getTeamId)

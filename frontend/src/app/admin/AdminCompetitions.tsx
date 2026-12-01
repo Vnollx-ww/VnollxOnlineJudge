@@ -366,6 +366,7 @@ const AdminCompetitions: React.FC = () => {
               options={[
                 { label: 'ACM（过题数 / 罚时）', value: 'ACM' },
                 { label: 'OI（按测试点得分）', value: 'OI' },
+                { label: 'IOI（赛中实时提交，按测试点得分）', value: 'IOI' },
               ]}
             />
           </Field>

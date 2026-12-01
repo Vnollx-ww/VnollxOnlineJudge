@@ -83,6 +83,15 @@ const CompetitionSubmissions: React.FC = () => {
       width: 150,
       render: (status: string) => <JudgeStatusBadge status={status} />,
     },
+    ...(competition?.rule === 'IOI' ? [{
+      title: '测试点',
+      key: 'tests',
+      width: 90,
+      render: (_: unknown, record: Submission) =>
+        record.passCount != null && record.testCount != null
+          ? `${record.passCount}/${record.testCount}`
+          : '-',
+    }] : []),
     {
       title: '时间',
       dataIndex: 'createTime',

@@ -47,6 +47,7 @@ const CompetitionProblemDetail: React.FC = () => {
     isCompetitionEnd,
     isUserCompetitionEnded,
     isOiCompetition,
+    isIoiCompetition,
     submitDisabledReason,
     competitionStatusLoaded,
     finishCompetitionLoading,
@@ -190,6 +191,15 @@ const CompetitionProblemDetail: React.FC = () => {
       width: 130,
       render: (status: string) => <JudgeStatusBadge status={status} />,
     },
+    ...(isIoiCompetition ? [{
+      title: '测试点',
+      key: 'tests',
+      width: 90,
+      render: (_: unknown, record: Submission) =>
+        record.passCount != null && record.testCount != null
+          ? `${record.passCount}/${record.testCount}`
+          : '-',
+    }] : []),
     {
       title: '提交时间',
       dataIndex: 'createTime',
@@ -607,6 +617,11 @@ const CompetitionProblemDetail: React.FC = () => {
             <span className="text-sm" style={{ color: 'var(--gemini-text-secondary)' }}>
               {currentSubmission?.createTime ? dayjs(currentSubmission.createTime).format('YYYY-MM-DD HH:mm:ss') : '-'}
             </span>
+            {currentSubmission?.passCount != null && currentSubmission?.testCount != null ? (
+              <span className="text-sm" style={{ color: 'var(--gemini-text-secondary)' }}>
+                通过测试点 {currentSubmission.passCount} / {currentSubmission.testCount}
+              </span>
+            ) : null}
           </Space>
           <SubmissionCodeBlock
             language={currentSubmission?.language}

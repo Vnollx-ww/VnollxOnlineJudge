@@ -34,6 +34,11 @@ public interface SubmissionConvert {
 
     List<SubmissionVo> toVoList(List<Submission> list);
 
+    /** IOI 等按测试点计分的比赛：保留 passCount/testCount 供前端展示。 */
+    default List<SubmissionVo> toVoListKeepingJudgeDetail(List<Submission> list) {
+        return list == null ? List.of() : list.stream().map(s -> new SubmissionVo(s, true)).toList();
+    }
+
     /** 比赛提交不向选手暴露判题细节（与 {@link SubmissionVo#SubmissionVo(Submission)} 一致） */
     @AfterMapping
     default void stripCompetitionJudgeDetail(@MappingTarget SubmissionVo vo, Submission submission) {

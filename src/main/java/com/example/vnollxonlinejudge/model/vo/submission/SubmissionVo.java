@@ -29,6 +29,14 @@ public class SubmissionVo {
     public SubmissionVo(){
     }
     public SubmissionVo(Submission submission){
+        this(submission, false);
+    }
+
+    /**
+     * @param keepJudgeDetail IOI 等实时按测试点计分的比赛需要保留 passCount/testCount 供展示；
+     *                        ACM/OI 仍按原逻辑隐藏判题细节。
+     */
+    public SubmissionVo(Submission submission, boolean keepJudgeDetail){
         this.id=submission.getId();
         this.competitionId=submission.getCompetitionId();
         this.userName=submission.getUserName();
@@ -47,8 +55,10 @@ public class SubmissionVo {
         this.queueAhead=submission.getQueueAhead();
         if (submission.getCompetitionId() != null && submission.getCompetitionId() != 0) {
             this.errorInfo = null;
-            this.passCount = null;
-            this.testCount = null;
+            if (!keepJudgeDetail) {
+                this.passCount = null;
+                this.testCount = null;
+            }
         }
     }
 }

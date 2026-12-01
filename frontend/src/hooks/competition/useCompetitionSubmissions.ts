@@ -12,6 +12,7 @@ export interface Competition {
   beginTime: string;
   endTime: string;
   needPassword: boolean;
+  rule?: string;
 }
 
 export interface Submission {
@@ -24,6 +25,8 @@ export interface Submission {
   createTime: string;
   time?: number;
   memory?: number;
+  passCount?: number | null;
+  testCount?: number | null;
 }
 
 interface DictData {

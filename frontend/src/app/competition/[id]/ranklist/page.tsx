@@ -25,6 +25,9 @@ type DetailSubmission = {
   minutes: number;
   submitTimestamp: number;
   status: SubmissionResult;
+  score?: number;
+  passCount?: number | null;
+  testCount?: number | null;
 };
 
 /** 展开明细的结果标记：未出结果的提交不能显示成 WA，需要区分等待中/评测中/已保存。 */
@@ -312,6 +315,30 @@ const renderDetailStatus = (result?: string) => {
   );
 };
 
+const scoreTextClass = (score: number) =>
+  score >= 100 ? 'text-[#16a34a]' : score > 0 ? 'text-[#b45309]' : 'text-[#dc2626]';
+
+/** OI/IOI 展示每次提交的得分和通过点数；ACM 仍展示 AC/WA。 */
+const renderDetailResult = (
+  result: string | undefined,
+  score: number | undefined,
+  isOi: boolean,
+  passCount?: number | null,
+  testCount?: number | null,
+) => {
+  if (isOi && score != null) {
+    return (
+      <span className="flex flex-col items-end leading-tight">
+        <span className={`font-mono text-[19px] font-normal leading-none ${scoreTextClass(score)}`}>{score}</span>
+        {passCount != null && testCount != null ? (
+          <span className="font-mono text-[10px] leading-tight text-[#999]">{passCount}/{testCount}</span>
+        ) : null}
+      </span>
+    );
+  }
+  return renderDetailStatus(result);
+};
+
 interface RanklistRowProps {
   user: User;
   rank: number;
@@ -356,6 +383,9 @@ const RanklistRow = memo(function RanklistRow({
         minutes: submission.submitMinutes || 0,
         submitTimestamp: getSubmissionTimestamp(submission.submitTime),
         status,
+        score: submission.score,
+        passCount: submission.passCount,
+        testCount: submission.testCount,
       }];
     }).sort(compareSubmissionsDesc);
   }, [expanded, submissions, problemHeaderMap]);
@@ -447,7 +477,7 @@ const RanklistRow = memo(function RanklistRow({
                           <BalloonIcon color={submission.color} className="h-[28px] w-7" />
                           <span className="ml-1 w-3 text-gray-800">{submission.label}</span>
                           <span className="ml-auto text-gray-500"><InlineLedNumber value={submission.time} fontSize={19} digitColor="currentColor" /></span>
-                          <span className="ml-3 w-5 text-center">{renderDetailStatus(submission.status)}</span>
+                          <span className="ml-3 w-14 text-center">{renderDetailResult(submission.status, submission.score, isOi, submission.passCount, submission.testCount)}</span>
                         </div>
                       ))}
                       {recentSubmissions.length === 0 ? (
@@ -502,9 +532,22 @@ const RanklistRow = memo(function RanklistRow({
                         onMouseLeave={() => setRecentSubmissionHighlighted(submission.id, false)}
                       >
                         <span className="text-[#495057]"><InlineLedNumber value={submission.time} fontSize={19} digitColor="currentColor" /></span>
-                        <span className={`font-mono ${submission.status === 'AC' || submission.status === 'WA' ? 'text-[19px]' : 'text-[15px]'} font-normal leading-none underline underline-offset-2 ${SUBMISSION_RESULT_META[submission.status].colorClassName}`}>
-                          {SUBMISSION_RESULT_META[submission.status].label}
-                        </span>
+                        {isOi && submission.score != null ? (
+                          <span className="flex flex-col items-center leading-tight">
+                            <span className={`font-mono text-[16px] font-normal leading-none ${scoreTextClass(submission.score)}`}>
+                              {submission.score}
+                            </span>
+                            {submission.passCount != null && submission.testCount != null ? (
+                              <span className="font-mono text-[10px] leading-tight text-[#999]">
+                                {submission.passCount}/{submission.testCount}
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : (
+                          <span className={`font-mono ${submission.status === 'AC' || submission.status === 'WA' ? 'text-[19px]' : 'text-[15px]'} font-normal leading-none underline underline-offset-2 ${SUBMISSION_RESULT_META[submission.status].colorClassName}`}>
+                            {SUBMISSION_RESULT_META[submission.status].label}
+                          </span>
+                        )}
                       </button>
                     ))}
                     {problemSubmissions.length < 8 && Array.from({ length: 8 - problemSubmissions.length }).map((_, emptyIndex) => (

@@ -64,5 +64,10 @@ public class CompetitionRanklistVo {
         private String submitTime;
         private Integer submitMinutes;
         private String displayTime;
+        /** OI/IOI：本次提交按通过测试点比例折算的得分（ACM 为 0，不展示）。 */
+        private Integer score;
+        /** OI/IOI：本次提交通过/总测试点。 */
+        private Integer passCount;
+        private Integer testCount;
     }
 }

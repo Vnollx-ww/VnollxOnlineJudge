@@ -146,6 +146,7 @@ public class JudgeServiceImpl implements JudgeService {
                 .problemId(problemId)
                 .createTime(createTime)
                 .snowflakeId(snowflakeId)
+                .ioi(competition != null && "IOI".equalsIgnoreCase(competition.getRule()))
                 .build();
 
         Submission submission = Submission.builder()

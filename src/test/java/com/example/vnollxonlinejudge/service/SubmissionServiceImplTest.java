@@ -4,9 +4,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.vnollxonlinejudge.convert.SubmissionConvert;
 import com.example.vnollxonlinejudge.exception.BusinessException;
 import com.example.vnollxonlinejudge.mapper.SubmissionMapper;
+import com.example.vnollxonlinejudge.model.entity.Competition;
 import com.example.vnollxonlinejudge.model.entity.Submission;
 import com.example.vnollxonlinejudge.model.query.SubmissionQuery;
-import com.example.vnollxonlinejudge.model.vo.competition.CompetitionVo;
 import com.example.vnollxonlinejudge.model.vo.submission.SubmissionVo;
 import com.example.vnollxonlinejudge.service.serviceImpl.SubmissionServiceImpl;
 import com.example.vnollxonlinejudge.websocket.CompetitionFirstBloodWebSocketHandler;
@@ -102,7 +102,6 @@ class SubmissionServiceImplTest {
     @Test
     void listNormalizesPageSizeAndMasksCompetitionCode() {
         Submission other = submission(1L, 7L, 5L, "secret");
-        when(competitionService.getCompetitionById(5L)).thenReturn(individualCompetition());
         when(submissionConvert.toVoList(anyList())).thenAnswer(invocation -> {
             List<Submission> records = invocation.getArgument(0);
             return records.stream().map(SubmissionVo::new).toList();
@@ -129,7 +128,6 @@ class SubmissionServiceImplTest {
     @Test
     void listKeepsOwnerCodeInCompetition() {
         Submission mine = submission(1L, 7L, 5L, "secret");
-        when(competitionService.getCompetitionById(5L)).thenReturn(individualCompetition());
         when(submissionConvert.toVoList(anyList())).thenAnswer(invocation -> {
             List<Submission> records = invocation.getArgument(0);
             return records.stream().map(SubmissionVo::new).toList();
@@ -197,6 +195,41 @@ class SubmissionServiceImplTest {
     }
 
     @Test
+    void listKeepsPassCountForIoiCompetition() {
+        when(competitionAccessService.requireAccess(5L, 8L)).thenReturn(ioiCompetition());
+        when(submissionConvert.toVoListKeepingJudgeDetail(anyList())).thenAnswer(invocation -> {
+            List<Submission> records = invocation.getArgument(0);
+            return records.stream().map(s -> new SubmissionVo(s, true)).toList();
+        });
+        when(submissionMapper.selectPage(any(Page.class), any())).thenAnswer(invocation -> {
+            Page<Submission> page = invocation.getArgument(0);
+            page.setRecords(List.of(Submission.builder()
+                    .id(1L)
+                    .competitionId(5L)
+                    .userId(7L)
+                    .problemId(10L)
+                    .status("答案错误")
+                    .passCount(6)
+                    .testCount(10)
+                    .code("secret")
+                    .build()));
+            page.setTotal(1);
+            return page;
+        });
+
+        SubmissionQuery query = new SubmissionQuery();
+        query.setCompetitionId(5L);
+        query.setPageNum(1);
+        query.setPageSize(10);
+
+        List<SubmissionVo> result = service.getSubmissionList(query, 8L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getPassCount()).isEqualTo(6);
+        assertThat(result.get(0).getTestCount()).isEqualTo(10);
+    }
+
+    @Test
     void getCountChecksCompetitionAccess() {
         when(submissionMapper.selectCount(any())).thenReturn(0L);
 
@@ -218,10 +251,11 @@ class SubmissionServiceImplTest {
                 .build();
     }
 
-    private CompetitionVo individualCompetition() {
-        CompetitionVo vo = new CompetitionVo();
-        vo.setId(5L);
-        vo.setParticipantType("INDIVIDUAL");
-        return vo;
+    private Competition ioiCompetition() {
+        Competition competition = new Competition();
+        competition.setId(5L);
+        competition.setParticipantType("INDIVIDUAL");
+        competition.setRule("IOI");
+        return competition;
     }
 }

@@ -180,7 +180,13 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
     }
 
     private String normalizeRule(String rule) {
-        return "OI".equalsIgnoreCase(rule) ? "OI" : "ACM";
+        if ("OI".equalsIgnoreCase(rule)) {
+            return "OI";
+        }
+        if ("IOI".equalsIgnoreCase(rule)) {
+            return "IOI";
+        }
+        return "ACM";
     }
 
     @Override
@@ -389,6 +395,8 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         }
         boolean teamCompetition = "TEAM".equalsIgnoreCase(competition.getParticipantType());
         boolean oiCompetition = "OI".equalsIgnoreCase(competition.getRule());
+        boolean ioiCompetition = "IOI".equalsIgnoreCase(competition.getRule());
+        boolean scoredCompetition = oiCompetition || ioiCompetition;
 
         List<CompetitionRanklistVo.ProblemRankVo> problemRanks = loadProblemRanks(competitionId);
         Map<Long, Integer> problemOrderMap = new HashMap<>();
@@ -423,7 +431,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             }
             submitCounts.merge(problemId, 1, Integer::sum);
             if (STATUS_ACCEPTED.equals(submission.getStatus())
-                    || (oiCompetition && isFullOiScore(submission))) {
+                    || (scoredCompetition && isFullOiScore(submission))) {
                 Object participant = teamCompetition ? submission.getTeamId() : submission.getUserId();
                 passParticipants.computeIfAbsent(problemId, k -> new HashSet<>()).add(participant);
             }
@@ -487,6 +495,8 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             }
         }
 
+        // IOI：记录每个参赛者“当前总分最后一次提升”的时间，用于同分排序
+        Map<String, String> lastImproveTimeMap = new HashMap<>();
         Map<Long, String> firstAcceptedMap = new HashMap<>();
         for (Submission submission : submissions) {
             Long problemId = submission.getProblemId();
@@ -519,6 +529,24 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             }
 
             CompetitionRanklistVo.ProblemResultVo resultVo = userRankVo.getProblems().get(problemOrderMap.get(problemId));
+            if (ioiCompetition) {
+                // IOI：赛中可多次提交，每题取历史最高得分（按通过测试点比例折算百分制）；
+                // 同分时保留最早达到该分数的时间用于排序。
+                int score = calculateOiScore(submission);
+                Integer best = resultVo.getScore();
+                resultVo.setSubmitted(true);
+                resultVo.setMaxScore(OI_PROBLEM_MAX_SCORE);
+                if (best == null || score > best) {
+                    resultVo.setScore(score);
+                    resultVo.setSolved(score >= OI_PROBLEM_MAX_SCORE);
+                    lastImproveTimeMap.put(rankKey, submission.getCreateTime());
+                }
+                // 首个满分记为 firstSolve，与“一血”广播口径一致
+                if (score >= OI_PROBLEM_MAX_SCORE) {
+                    firstAcceptedMap.putIfAbsent(problemId, rankKey);
+                }
+                continue;
+            }
             if (oiCompetition) {
                 // OI：同一题只保留最后保存的一条，按通过测试点比例折算百分制
                 resultVo.setSubmitted(true);
@@ -554,7 +582,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             int passCount = 0;
             int penaltyTime = 0;
             for (CompetitionRanklistVo.ProblemResultVo resultVo : userRankVo.getProblems()) {
-                if (oiCompetition) {
+                if (scoredCompetition) {
                     passCount += resultVo.getScore() == null ? 0 : resultVo.getScore();
                     continue;
                 }
@@ -576,10 +604,31 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             if (passCompare != 0) {
                 return passCompare;
             }
-            return Integer.compare(
+            int penaltyCompare = Integer.compare(
                     a.getPenaltyTime() == null ? 0 : a.getPenaltyTime(),
                     b.getPenaltyTime() == null ? 0 : b.getPenaltyTime()
             );
+            if (penaltyCompare != 0) {
+                return penaltyCompare;
+            }
+            if (ioiCompetition) {
+                // IOI 同分：先达到当前总分的人排在前面
+                String timeA = lastImproveTimeMap.get(rankKeyOf(a, teamCompetition));
+                String timeB = lastImproveTimeMap.get(rankKeyOf(b, teamCompetition));
+                if (timeA != null && timeB != null) {
+                    int timeCompare = timeA.compareTo(timeB);
+                    if (timeCompare != 0) {
+                        return timeCompare;
+                    }
+                } else if (timeA != null) {
+                    return -1;
+                } else if (timeB != null) {
+                    return 1;
+                }
+            }
+            long idA = a.getId() == null ? 0L : a.getId();
+            long idB = b.getId() == null ? 0L : b.getId();
+            return Long.compare(idA, idB);
         });
 
         CompetitionRanklistVo ranklist = new CompetitionRanklistVo();
@@ -610,7 +659,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
 
         QueryWrapper<Submission> submissionWrapper = new QueryWrapper<>();
         submissionWrapper.eq("competition_id", competitionId)
-                .select("id", "problem_id", "status", "create_time", "snowflake_id")
+                .select("id", "problem_id", "status", "create_time", "snowflake_id", "pass_count", "test_count")
                 .orderByAsc("create_time").orderByAsc("snowflake_id").orderByAsc("id");
         if (teamCompetition) {
             submissionWrapper.eq("team_id", userId);
@@ -629,6 +678,12 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             submissionRankVo.setStatus(submission.getStatus());
             submissionRankVo.setResult(toSubmissionResult(submission.getStatus()));
             submissionRankVo.setSubmitTime(submission.getCreateTime());
+            submissionRankVo.setPassCount(submission.getPassCount());
+            submissionRankVo.setTestCount(submission.getTestCount());
+            // 只有判题完成的提交才有得分；OI 的“已保存/等待中”等保持原状态展示
+            if (isJudgedStatus(submission.getStatus())) {
+                submissionRankVo.setScore(calculateOiScore(submission));
+            }
             int submitMinutes = calculateSolveMinutes(competition.getBeginTime(), submission.getCreateTime());
             submissionRankVo.setSubmitMinutes(submitMinutes);
             submissionRankVo.setDisplayTime(formatSolveTime(submitMinutes));
@@ -741,6 +796,10 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
 
     private String getTeamRankKey(Long teamId) {
         return "TEAM:" + teamId;
+    }
+
+    private String rankKeyOf(CompetitionRanklistVo.UserRankVo user, boolean teamCompetition) {
+        return teamCompetition ? getTeamRankKey(user.getId()) : userRankKey(user.getId());
     }
 
     private String userRankKey(Long userId) {

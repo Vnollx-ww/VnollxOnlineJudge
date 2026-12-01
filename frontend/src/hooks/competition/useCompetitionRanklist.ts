@@ -51,6 +51,11 @@ export interface SubmissionRank {
   submitTime?: string;
   submitMinutes: number;
   displayTime: string;
+  /** OI/IOI：本次提交按通过测试点比例折算的得分。 */
+  score?: number;
+  /** OI/IOI：本次提交通过/总测试点。 */
+  passCount?: number | null;
+  testCount?: number | null;
 }
 
 export interface RankUser {
@@ -343,7 +348,8 @@ export const useCompetitionRanklist = () => {
     [problems],
   );
 
-  const isOiCompetition = competition?.rule === 'OI';
+  // OI 与 IOI 都按得分展示：不显示罚时列，题目格显示分数
+  const isOiCompetition = competition?.rule === 'OI' || competition?.rule === 'IOI';
   const fixedColumnsWidth = isOiCompetition ? 435 : 515;
   const problemColumnWidth = 90;
   const problemColumnsWidth = problemHeaders.length * problemColumnWidth;

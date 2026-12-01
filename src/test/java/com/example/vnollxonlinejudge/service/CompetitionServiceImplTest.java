@@ -207,6 +207,73 @@ class CompetitionServiceImplTest {
         assertThat(existing.getNeedPassword()).isFalse();
     }
 
+    @Test
+    void createWithIoiRuleStoresIoi() {
+        when(competitionMapper.insert(any(Competition.class))).thenReturn(1);
+
+        service.createCompetition("t", "d", "2026-01-01 00:00:00",
+                "2026-01-02 00:00:00", null, false, "INDIVIDUAL", "IOI");
+
+        ArgumentCaptor<Competition> captor = ArgumentCaptor.forClass(Competition.class);
+        verify(competitionMapper).insert(captor.capture());
+        assertThat(captor.getValue().getRule()).isEqualTo("IOI");
+    }
+
+    @Test
+    void ioiRanklistKeepsBestScorePerProblemAndBreaksTiesByImproveTime() {
+        Competition ioi = Competition.builder()
+                .id(1L)
+                .title("IOI")
+                .beginTime("2026-01-01 00:00:00")
+                .endTime("2026-01-02 00:00:00")
+                .participantType("INDIVIDUAL")
+                .rule("IOI")
+                .build();
+        when(competitionMapper.selectById(1L)).thenReturn(ioi);
+        when(competitionProblemService.getProblemList(1L)).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.CompetitionProblem.builder()
+                        .competitionId(1L).problemId(10L).problemOrder(1).build()));
+        when(problemMapper.selectList(any())).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.Problem.builder().id(10L).title("P").build()));
+        when(competitionUserService.getUserList(1L)).thenReturn(List.of());
+        when(submissionMapper.selectList(any())).thenReturn(List.of(
+                // 用户 7：60 -> 80 -> 50，最终应取最高分 80
+                submission(7L, "Alice", "2026-01-01 01:00:00", 1L, 6),
+                submission(8L, "Bob", "2026-01-01 01:05:00", 2L, 8),
+                submission(7L, "Alice", "2026-01-01 01:10:00", 3L, 8),
+                submission(7L, "Alice", "2026-01-01 01:20:00", 4L, 5)));
+        when(userService.getUsersByIds(any())).thenReturn(List.of(
+                com.example.vnollxonlinejudge.model.entity.User.builder().id(7L).name("Alice").build(),
+                com.example.vnollxonlinejudge.model.entity.User.builder().id(8L).name("Bob").build()));
+
+        CompetitionRanklistVo ranklist = service.getRanklist(1L);
+
+        assertThat(ranklist.getUsers()).hasSize(2);
+        // 同分 80：Bob 在 01:05 达到，Alice 在 01:10 达到，Bob 靠前
+        assertThat(ranklist.getUsers().get(0).getId()).isEqualTo(8L);
+        assertThat(ranklist.getUsers().get(1).getId()).isEqualTo(7L);
+        assertThat(ranklist.getUsers().get(1).getPassCount()).isEqualTo(80);
+        assertThat(ranklist.getUsers().get(1).getPenaltyTime()).isZero();
+        assertThat(ranklist.getUsers().get(1).getProblems().get(0).getScore()).isEqualTo(80);
+        assertThat(ranklist.getUsers().get(1).getProblems().get(0).getMaxScore()).isEqualTo(100);
+        assertThat(ranklist.getUsers().get(1).getProblems().get(0).getSolved()).isFalse();
+    }
+
+    private com.example.vnollxonlinejudge.model.entity.Submission submission(
+            Long userId, String userName, String createTime, Long snowflakeId, int passCount) {
+        return com.example.vnollxonlinejudge.model.entity.Submission.builder()
+                .competitionId(1L)
+                .problemId(10L)
+                .userId(userId)
+                .userName(userName)
+                .status("答案错误")
+                .passCount(passCount)
+                .testCount(10)
+                .createTime(createTime)
+                .snowflakeId(snowflakeId)
+                .build();
+    }
+
     private Competition competition(String password) {
         return Competition.builder()
                 .id(1L)

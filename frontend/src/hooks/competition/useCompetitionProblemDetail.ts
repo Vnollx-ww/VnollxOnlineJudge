@@ -78,6 +78,8 @@ export interface Submission {
   time?: number | null;
   memory?: number | null;
   code?: string;
+  passCount?: number | null;
+  testCount?: number | null;
 }
 
 export interface LanguageOption {
@@ -167,6 +169,8 @@ export const useCompetitionProblemDetail = () => {
   const mySubmissionsPageSize = MY_SUBMISSIONS_PAGE_SIZE;
 
   const isOiCompetition = competition?.rule === 'OI';
+  /** IOI 赛中实时判题、按测试点计分；仅用于展示通过点数，不影响 OI 的保存逻辑。 */
+  const isIoiCompetition = competition?.rule === 'IOI';
   const oiSavedCodeRef = useRef<string | null>(null);
   const oiSavedLanguageRef = useRef<string | null>(null);
   const oiSavedKeyRef = useRef<string | null>(null);
@@ -855,6 +859,7 @@ export const useCompetitionProblemDetail = () => {
     isCompetitionEnd,
     isUserCompetitionEnded,
     isOiCompetition,
+    isIoiCompetition,
     submitDisabledReason,
     competitionStatusLoaded,
     finishCompetitionLoading,
