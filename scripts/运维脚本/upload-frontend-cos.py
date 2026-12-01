@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
 import hmac
 import mimetypes
@@ -55,6 +56,10 @@ CONTENT_TYPES = {
     ".otf": "font/otf",
     ".eot": "application/vnd.ms-fontobject",
 }
+
+# COS 不会像 Nginx 那样实时 gzip，这些文本类资源在本地预压缩后以
+# Content-Encoding: gzip 存储，浏览器会透明解压，传输体积约为原来的 1/3。
+GZIP_SUFFIXES = {".js", ".mjs", ".css", ".json", ".map", ".svg", ".txt", ".xml"}
 
 CORS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <CORSConfiguration>
@@ -156,13 +161,19 @@ def upload_one(session: requests.Session, cfg: dict[str, str], local: Path, rel:
     path = "/" + rel
     url = f"{cfg['base_url']}{urllib.parse.quote(path, safe='/')}"
     data = local.read_bytes()
+    extra_headers: dict[str, str] = {}
+    if local.suffix.lower() in GZIP_SUFFIXES:
+        data = gzip.compress(data, compresslevel=9, mtime=0)
+        extra_headers["content-encoding"] = "gzip"
     headers = {
         "Host": cfg["host"],
         "Content-Type": content_type(local),
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-acl": "public-read",
-        "Authorization": authorization(cfg, "PUT", path, {}),
+        "Authorization": authorization(cfg, "PUT", path, {}, extra_headers),
     }
+    if "content-encoding" in extra_headers:
+        headers["Content-Encoding"] = "gzip"
     response = session.put(url, data=data, headers=headers, timeout=60)
     if response.status_code != 200:
         raise RuntimeError(f"上传失败 {rel}: HTTP {response.status_code} {response.text[:200]}")
