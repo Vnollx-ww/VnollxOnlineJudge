@@ -39,6 +39,7 @@ class CompetitionServiceImplTest {
     @Mock private CompetitionTeamService competitionTeamService;
     @Mock private UserService userService;
     @Mock private CompetitionMapper competitionMapper;
+    @Mock private RedisService redisService;
 
     private CompetitionServiceImpl service;
 
@@ -46,7 +47,8 @@ class CompetitionServiceImplTest {
     void setUp() {
         service = new CompetitionServiceImpl(competitionUserService, competitionProblemService,
                 userSolvedProblemService, submissionService, submissionMapper, problemMapper,
-                competitionTeamMapper, competitionTeamMemberMapper, competitionTeamService, userService);
+                competitionTeamMapper, competitionTeamMemberMapper, competitionTeamService, userService,
+                redisService, new com.fasterxml.jackson.databind.ObjectMapper());
         ReflectionTestUtils.setField(service, "baseMapper", competitionMapper);
     }
 
@@ -171,6 +173,28 @@ class CompetitionServiceImplTest {
     }
 
     @Test
+    void updateRejectsTimeChangeAfterCompetitionEnded() {
+        when(competitionMapper.selectById(1L)).thenReturn(endedCompetition());
+
+        assertThatThrownBy(() -> service.updateCompetition(1L, "t2", "d2",
+                "2000-01-01 00:00:00", "2030-01-01 00:00:00", null, false, "INDIVIDUAL", "ACM"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("不能再修改比赛时间");
+    }
+
+    @Test
+    void updateAllowsOtherFieldsAfterEndedWhenTimeUnchanged() {
+        Competition existing = endedCompetition();
+        when(competitionMapper.selectById(1L)).thenReturn(existing);
+        when(competitionMapper.updateById(any(Competition.class))).thenReturn(1);
+
+        service.updateCompetition(1L, "new title", "d2",
+                "2000-01-01 00:00:00", "2000-01-02 00:00:00", null, false, "INDIVIDUAL", "ACM");
+
+        assertThat(existing.getTitle()).isEqualTo("new title");
+    }
+
+    @Test
     void updateDisablingProtectionClearsPassword() {
         Competition existing = competition("old");
         when(competitionMapper.selectById(1L)).thenReturn(existing);
@@ -191,6 +215,18 @@ class CompetitionServiceImplTest {
                 .needPassword(password != null)
                 .beginTime("2026-01-01 00:00:00")
                 .endTime("2026-01-02 00:00:00")
+                .participantType("INDIVIDUAL")
+                .build();
+    }
+
+    /** 结束时间固定在过去，测试不依赖当前日期。 */
+    private Competition endedCompetition() {
+        return Competition.builder()
+                .id(1L)
+                .title("old")
+                .needPassword(false)
+                .beginTime("2000-01-01 00:00:00")
+                .endTime("2000-01-02 00:00:00")
                 .participantType("INDIVIDUAL")
                 .build();
     }

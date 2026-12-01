@@ -46,7 +46,8 @@ export interface SubmissionRank {
   problemId: number;
   problemLabel?: string;
   status?: string;
-  result: 'AC' | 'WA' | string;
+  /** AC / WA / PENDING（等待评测）/ JUDGING（评测中）/ SAVED（OI 已保存） */
+  result: 'AC' | 'WA' | 'PENDING' | 'JUDGING' | 'SAVED' | string;
   submitTime?: string;
   submitMinutes: number;
   displayTime: string;
@@ -226,12 +227,24 @@ export const useCompetitionRanklist = () => {
   ranklistSubmissionsRef.current = ranklistSubmissions;
   const loadingSubmissionKeysRef = useRef(loadingSubmissionKeys);
   loadingSubmissionKeysRef.current = loadingSubmissionKeys;
+  /** 后端返回的榜单异步状态：OI 是否已结算、该比赛仍有多少提交在等待/评测中。 */
+  const ranklistMetaRef = useRef({ loaded: false, settled: false, pendingCount: 0 });
 
   const loadRanklist = async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const data = await competitionApi.ranklistDetail<{ problems: Problem[]; users: RankUser[] }>(id);
+      const data = await competitionApi.ranklistDetail<{
+        problems: Problem[];
+        users: RankUser[];
+        settled?: boolean;
+        pendingCount?: number;
+      }>(id);
       if (data.code === 200) {
+        ranklistMetaRef.current = {
+          loaded: true,
+          settled: Boolean(data.data?.settled),
+          pendingCount: Number(data.data?.pendingCount ?? 0),
+        };
         const nextProblems: Problem[] = data.data?.problems || [];
         const nextUsers: RankUser[] = data.data?.users || [];
         setProblems((prev) => {
@@ -276,15 +289,46 @@ export const useCompetitionRanklist = () => {
 
   useEffect(() => {
     if (!passwordVerified || !competition) return;
-    if (hasCompetitionEnded(competition)) return;
-    const timer = window.setInterval(() => {
-      if (hasCompetitionEnded(competition)) {
-        window.clearInterval(timer);
-        return;
-      }
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    // 比赛结束后榜单仍会变化：ACM 尾单继续判题，OI 在结束后才开始统一结算。
+    // 只有在“没有等待/评测中的提交，且（非 OI 或已结算）”时才停止轮询。
+    const shouldKeepPolling = () => {
+      const meta = ranklistMetaRef.current;
+      if (!meta.loaded) return true;
+      if (!hasCompetitionEnded(competition)) return true;
+      if (meta.pendingCount > 0) return true;
+      return competition.rule === 'OI' && !meta.settled;
+    };
+
+    const scheduleNext = () => {
+      // 进行中 15s 一次；结束后放慢到 30s，等待尾单判题 / OI 结算完成
+      const delay = hasCompetitionEnded(competition) ? 30000 : 15000;
+      timer = window.setTimeout(() => {
+        if (cancelled || !shouldKeepPolling()) return;
+        // 页面在后台时不发请求，只保留定时器等切回前台
+        if (document.visibilityState === 'hidden') {
+          scheduleNext();
+          return;
+        }
+        loadRanklist(false);
+        scheduleNext();
+      }, delay);
+    };
+
+    const handleVisibilityChange = () => {
+      if (cancelled || document.visibilityState !== 'visible' || !shouldKeepPolling()) return;
       loadRanklist(false);
-    }, 10000);
-    return () => window.clearInterval(timer);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    scheduleNext();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [passwordVerified, competition, id]);
 

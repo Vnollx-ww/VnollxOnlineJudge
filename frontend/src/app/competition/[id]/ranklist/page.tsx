@@ -14,6 +14,8 @@ import {
 } from '@/hooks/competition/useCompetitionRanklist';
 
 
+type SubmissionResult = 'AC' | 'WA' | 'PENDING' | 'JUDGING' | 'SAVED';
+
 type DetailSubmission = {
   id: number;
   problem: ProblemHeader;
@@ -22,7 +24,23 @@ type DetailSubmission = {
   time: string;
   minutes: number;
   submitTimestamp: number;
-  status: 'AC' | 'WA';
+  status: SubmissionResult;
+};
+
+/** 展开明细的结果标记：未出结果的提交不能显示成 WA，需要区分等待中/评测中/已保存。 */
+const SUBMISSION_RESULT_META: Record<SubmissionResult, { label: string; className: string; colorClassName: string }> = {
+  AC: { label: 'AC', className: 'border-[#22c55e] text-[#22c55e]', colorClassName: 'text-[#16a34a]' },
+  WA: { label: 'WA', className: 'border-[#ef4444] text-[#ef4444]', colorClassName: 'text-[#dc2626]' },
+  PENDING: { label: '等待中', className: 'border-gray-400 text-gray-500', colorClassName: 'text-gray-500' },
+  JUDGING: { label: '评测中', className: 'border-sky-500 text-sky-600', colorClassName: 'text-sky-600' },
+  SAVED: { label: '已保存', className: 'border-gray-400 text-gray-500', colorClassName: 'text-gray-500' },
+};
+
+const normalizeSubmissionResult = (result?: string): SubmissionResult => {
+  if (result === 'AC' || result === 'WA' || result === 'PENDING' || result === 'JUDGING' || result === 'SAVED') {
+    return result;
+  }
+  return 'WA';
 };
 
 const LED_RECTS = [
@@ -285,11 +303,14 @@ const scrollToRecentSubmission = (submissionId: number) => {
   container.scrollTo({ top: scrollTop, behavior: 'smooth' });
 };
 
-const renderDetailStatus = (status: 'AC' | 'WA') => (
-  <span className={`font-mono text-[19px] font-normal leading-none border-b-[1.5px] pb-[1px] ${status === 'AC' ? 'border-[#22c55e] text-[#22c55e]' : 'border-[#ef4444] text-[#ef4444]'}`}>
-    {status}
-  </span>
-);
+const renderDetailStatus = (result?: string) => {
+  const meta = SUBMISSION_RESULT_META[normalizeSubmissionResult(result)];
+  return (
+    <span className={`font-mono text-[19px] font-normal leading-none border-b-[1.5px] pb-[1px] ${meta.className}`}>
+      {meta.label}
+    </span>
+  );
+};
 
 interface RanklistRowProps {
   user: User;
@@ -325,7 +346,7 @@ const RanklistRow = memo(function RanklistRow({
     return submissions.flatMap((submission) => {
       const problem = problemHeaderMap.get(submission.problemId);
       if (!problem) return [];
-      const status: 'AC' | 'WA' = submission.result === 'AC' ? 'AC' : 'WA';
+      const status = normalizeSubmissionResult(submission.result);
       return [{
         id: submission.id,
         problem,
@@ -481,8 +502,8 @@ const RanklistRow = memo(function RanklistRow({
                         onMouseLeave={() => setRecentSubmissionHighlighted(submission.id, false)}
                       >
                         <span className="text-[#495057]"><InlineLedNumber value={submission.time} fontSize={19} digitColor="currentColor" /></span>
-                        <span className={`font-mono text-[19px] font-normal leading-none underline underline-offset-2 ${submission.status === 'AC' ? 'text-[#16a34a]' : 'text-[#dc2626]'}`}>
-                          {submission.status}
+                        <span className={`font-mono ${submission.status === 'AC' || submission.status === 'WA' ? 'text-[19px]' : 'text-[15px]'} font-normal leading-none underline underline-offset-2 ${SUBMISSION_RESULT_META[submission.status].colorClassName}`}>
+                          {SUBMISSION_RESULT_META[submission.status].label}
                         </span>
                       </button>
                     ))}

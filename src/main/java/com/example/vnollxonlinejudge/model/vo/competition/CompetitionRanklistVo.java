@@ -9,6 +9,13 @@ import java.util.List;
 public class CompetitionRanklistVo {
     private List<ProblemRankVo> problems = new ArrayList<>();
     private List<UserRankVo> users = new ArrayList<>();
+    /** 比赛是否已完成赛后结算（仅 OI 有意义；ACM 恒为 false）。 */
+    private Boolean settled = false;
+    /**
+     * 该比赛仍在「等待评测 / 评测中」的提交数。
+     * 前端据此判断比赛结束后是否还需要继续轮询榜单（尾单、OI 赛后结算）。
+     */
+    private Long pendingCount = 0L;
 
     @Data
     public static class ProblemRankVo {

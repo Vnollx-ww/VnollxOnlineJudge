@@ -193,25 +193,28 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
                 submission.getUserId(), submission.getTeamId());
         if (existing == null) {
             this.save(submission);
-            return;
+        } else {
+            submission.setId(existing.getId());
+            submission.setSnowflakeId(existing.getSnowflakeId());
+            LambdaUpdateWrapper<Submission> wrapper = new LambdaUpdateWrapper<>();
+            wrapper.eq(Submission::getId, existing.getId())
+                    .set(Submission::getCode, submission.getCode())
+                    .set(Submission::getLanguage, submission.getLanguage())
+                    .set(Submission::getProblemName, submission.getProblemName())
+                    .set(Submission::getUserName, submission.getUserName())
+                    .set(Submission::getCreateTime, submission.getCreateTime())
+                    .set(Submission::getStatus, submission.getStatus())
+                    .set(Submission::getTime, 0L)
+                    .set(Submission::getMemory, 0L)
+                    .set(Submission::getErrorInfo, null)
+                    .set(Submission::getPassCount, null)
+                    .set(Submission::getTestCount, null)
+                    .set(Submission::getQueueAhead, null);
+            this.update(wrapper);
         }
-        submission.setId(existing.getId());
-        submission.setSnowflakeId(existing.getSnowflakeId());
-        LambdaUpdateWrapper<Submission> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(Submission::getId, existing.getId())
-                .set(Submission::getCode, submission.getCode())
-                .set(Submission::getLanguage, submission.getLanguage())
-                .set(Submission::getProblemName, submission.getProblemName())
-                .set(Submission::getUserName, submission.getUserName())
-                .set(Submission::getCreateTime, submission.getCreateTime())
-                .set(Submission::getStatus, submission.getStatus())
-                .set(Submission::getTime, 0L)
-                .set(Submission::getMemory, 0L)
-                .set(Submission::getErrorInfo, null)
-                .set(Submission::getPassCount, null)
-                .set(Submission::getTestCount, null)
-                .set(Submission::getQueueAhead, null);
-        this.update(wrapper);
+        // 保存落库后再处理结算标记：若这条“已保存”晚于结算收尾检查才写入，
+        // 比赛会被翻回“未结算”，下一轮结算扫描会重新捡到它，避免永久漏评。
+        competitionService.reopenSettlement(submission.getCompetitionId());
     }
 
     @Override
@@ -259,7 +262,6 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
 
         boolean rankCompetition = competitionId > 0;
         boolean teamCompetition = false;
-        String participantDisplayName = "";
         if (rankCompetition) {
             CompetitionVo competition;
             try {
@@ -276,15 +278,10 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
                     logger.info("团队赛提交缺少 teamId，跳过排名统计: snowflakeId={}, userId={}, competitionId={}",
                             snowflakeId, userId, competitionId);
                     rankCompetition = false;
-                } else {
-                    CompetitionTeamVo teamVo = competitionTeamService.getTeamVoById(teamId);
-                    if (teamVo == null) {
-                        logger.warn("团队赛提交对应队伍不存在，跳过排名统计: snowflakeId={}, userId={}, competitionId={}, teamId={}",
-                                snowflakeId, userId, competitionId, teamId);
-                        rankCompetition = false;
-                    } else {
-                        participantDisplayName = teamVo.getTeamName();
-                    }
+                } else if (competitionTeamService.getTeamVoById(teamId) == null) {
+                    logger.warn("团队赛提交对应队伍不存在，跳过排名统计: snowflakeId={}, userId={}, competitionId={}, teamId={}",
+                            snowflakeId, userId, competitionId, teamId);
+                    rankCompetition = false;
                 }
             }
         }
@@ -301,9 +298,6 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
             }
             // 幂等创建参赛记录（INSERT IGNORE），保证结算时能更新到对应行
             competitionUserService.createRecord(competitionId, userId, userName);
-            if (!teamCompetition) {
-                participantDisplayName = userName;
-            }
         }
 
         Problem titleRow = problemService.getProblemTitleRow(problemId);
@@ -317,15 +311,10 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
             boolean firstSolve = userSolvedProblemService.insertSolveRecordIfAbsent(userId, problemId, competitionId, titleRow.getTitle());
             if (firstSolve) {
                 updateTagPassStatusSafely(userId, titleRow.getId(), 1L);
-                if (!rankCompetition) {
-                    userService.updateSubmitCount(userId, 1);
-                    problemService.updatePassCount(problemId, 1);
-                } else {
-                    tryPushFirstBlood(competitionId, problemId, titleRow.getTitle(), participantDisplayName, snowflakeId);
-                }
-            } else if (!rankCompetition) {
-                userService.updateSubmitCount(userId, 0);
-                problemService.updatePassCount(problemId, 0);
+            }
+            if (!rankCompetition) {
+                userService.updateSubmitCount(userId, firstSolve ? 1 : 0);
+                problemService.updatePassCount(problemId, firstSolve ? 1 : 0);
             }
         } else {
             boolean alreadySolved = false;
@@ -344,6 +333,11 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
                 problemService.updatePassCount(problemId, 0);
             }
         }
+        // 一血在每次判题结束后按“提交顺序”重新判定：更早的提交可能还在评测中，
+        // 不能简单地把“先判完的 AC”当作一血，否则公告与榜单 firstSolve 会不一致。
+        if (rankCompetition) {
+            tryAnnounceFirstBlood(competitionId, problemId, titleRow, teamCompetition);
+        }
     }
 
     /**
@@ -360,18 +354,70 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
     }
 
     /**
-     * 一血广播：用 Redis SETNX 原子去重，只有第一个写入成功者广播。
-     * Redis 不可用时返回 false（失败关闭）；排行榜本身由 submission 表计算，不受影响。
+     * 一血广播：归属按“提交时间最早且 AC”判定，与榜单 firstSolve 口径一致，
+     * 而不是按评测完成先后——并发评测下先判完的不一定是先提交的。
+     *
+     * <p>若仍有提交更早但尚未判完的记录，一血尚未确定，先不广播；
+     * 等它们全部判完后，由之后任意一条判题结果再次触发本方法。Redis SETNX 只负责
+     * 多线程/多实例下只广播一次，广播内容始终取自数据库认定的最早 AC。</p>
      */
-    private void tryPushFirstBlood(long competitionId, Long problemId, String problemTitle, String participantName, Long snowflakeId) {
+    private void tryAnnounceFirstBlood(long competitionId, Long problemId, Problem titleRow, boolean teamCompetition) {
         String key = "competition_first_blood:" + competitionId + ":" + problemId;
-        boolean won = redisService.setIfAbsent(key, String.valueOf(snowflakeId), FIRST_BLOOD_TTL_SECONDS);
-        if (!won) {
+        if (redisService.IsExists(key)) {
             return;
         }
-        String displayName = participantName == null || participantName.isBlank() ? "某位选手" : participantName;
+        QueryWrapper<Submission> winnerWrapper = new QueryWrapper<>();
+        winnerWrapper.select("id", "snowflake_id", "user_id", "team_id", "user_name", "create_time")
+                .eq("competition_id", competitionId)
+                .eq("problem_id", problemId)
+                .eq("status", "答案正确");
+        if (teamCompetition) {
+            // 与榜单一致：管理员无队伍的测试提交不参与一血
+            winnerWrapper.isNotNull("team_id");
+        } else {
+            winnerWrapper.isNotNull("user_id");
+        }
+        winnerWrapper.orderByAsc("create_time").orderByAsc("snowflake_id").orderByAsc("id")
+                .last("LIMIT 1");
+        Submission winner = this.getOne(winnerWrapper);
+        if (winner == null || winner.getSnowflakeId() == null || winner.getCreateTime() == null) {
+            return;
+        }
+        // 还有更早提交仍在等待/评测中：它们仍可能成为一血，暂缓广播
+        QueryWrapper<Submission> earlierPending = new QueryWrapper<>();
+        earlierPending.eq("competition_id", competitionId)
+                .eq("problem_id", problemId)
+                .in("status", "等待评测", "评测中")
+                .and(w -> w.lt("create_time", winner.getCreateTime())
+                        .or(x -> x.eq("create_time", winner.getCreateTime())
+                                .lt("snowflake_id", winner.getSnowflakeId())));
+        if (this.count(earlierPending) > 0) {
+            return;
+        }
+        if (!redisService.setIfAbsent(key, String.valueOf(winner.getSnowflakeId()), FIRST_BLOOD_TTL_SECONDS)) {
+            return;
+        }
         competitionFirstBloodWebSocketHandler.sendFirstBlood(
-                competitionId, problemId, getCompetitionProblemLabel(competitionId, problemId), problemTitle, displayName);
+                competitionId, problemId,
+                getCompetitionProblemLabel(competitionId, problemId),
+                titleRow.getTitle(),
+                resolveParticipantDisplayName(winner, teamCompetition));
+    }
+
+    /** 展示名以服务端数据为准；队伍或用户已删除时回退到提交时记录的名字。 */
+    private String resolveParticipantDisplayName(Submission winner, boolean teamCompetition) {
+        String displayName = null;
+        if (teamCompetition && winner.getTeamId() != null) {
+            CompetitionTeamVo teamVo = competitionTeamService.getTeamVoById(winner.getTeamId());
+            displayName = teamVo == null ? null : teamVo.getTeamName();
+        } else if (winner.getUserId() != null) {
+            User user = userService.getUserEntityById(winner.getUserId());
+            displayName = user == null ? null : user.getName();
+        }
+        if (displayName == null || displayName.isBlank()) {
+            displayName = winner.getUserName();
+        }
+        return displayName == null || displayName.isBlank() ? "某位选手" : displayName;
     }
 
     private String getCompetitionProblemLabel(Long competitionId, Long problemId) {
@@ -498,7 +544,10 @@ public class SubmissionServiceImpl extends ServiceImpl<SubmissionMapper,Submissi
             return false;
         }
         LambdaUpdateWrapper<Submission> wrapper = new LambdaUpdateWrapper<>();
+        // 只允许覆盖仍在等待/评测中的记录：如果判题期间用户重新保存了代码（OI 边界场景），
+        // 状态已变回“已保存”，旧代码的评测结果必须丢弃，不能覆盖新代码。
         wrapper.eq(Submission::getSnowflakeId, snowflakeId)
+                .in(Submission::getStatus, "等待评测", "评测中")
                 .set(Submission::getStatus, judgeStatus)
                 .set(time != null, Submission::getTime, time)
                 .set(memory != null, Submission::getMemory, memory)

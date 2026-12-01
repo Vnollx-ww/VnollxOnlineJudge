@@ -180,6 +180,22 @@ class SubmissionServiceImplTest {
     }
 
     @Test
+    void oiSaveReopensSettlementAfterPersisting() {
+        Submission submission = Submission.builder()
+                .competitionId(5L)
+                .problemId(10L)
+                .userId(7L)
+                .code("new code")
+                .language("C++")
+                .status("已保存")
+                .build();
+
+        service.saveOiSubmission(submission);
+
+        verify(competitionService).reopenSettlement(5L);
+    }
+
+    @Test
     void getCountChecksCompetitionAccess() {
         when(submissionMapper.selectCount(any())).thenReturn(0L);
 

@@ -29,4 +29,10 @@ public interface CompetitionService {
 
     /** 以 submission 表为准重算比赛统计并覆盖落库（幂等，供结算定时任务调用）。 */
     void settleStats(Long competitionId);
+
+    /**
+     * OI 保存代码落库后调用：若比赛已被标记“已结算”，翻回“未结算”，
+     * 保证这条“已保存”记录会被下一轮结算扫描到（防止保存晚于结算收尾检查而漏评）。
+     */
+    void reopenSettlement(Long competitionId);
 }

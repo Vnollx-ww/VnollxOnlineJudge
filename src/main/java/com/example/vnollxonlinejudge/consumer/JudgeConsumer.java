@@ -143,7 +143,8 @@ public class JudgeConsumer {
                 storedTest
         );
         if (!updated) {
-            logger.warn("评测结果写入失败，提交记录可能已被删除: snowflakeId={}", judgeInfo.getSnowflakeId());
+            logger.warn("评测结果写入失败，提交记录可能已被删除或状态已变化（如被重新保存）: snowflakeId={}",
+                    judgeInfo.getSnowflakeId());
         }
         // 先推送最终结果，再做比赛统计/标签/一血后处理，降低用户感知延迟。
         sendUpdate(judgeInfo, result.getStatus(), result.getRunTime(), result.getMemory(), storedError, storedPass, storedTest,

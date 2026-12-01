@@ -17,6 +17,7 @@ import com.example.vnollxonlinejudge.mapper.*;
 import com.example.vnollxonlinejudge.model.base.RoleCode;
 import com.example.vnollxonlinejudge.service.*;
 import com.example.vnollxonlinejudge.utils.DateTimeUtils;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +41,9 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
     private static final int SETTLE_BATCH_SIZE = 500;
     /** OI 每题按通过测试点比例折算为百分制。 */
     private static final int OI_PROBLEM_MAX_SCORE = 100;
+    /** 榜单短 TTL 缓存：只用于抗并发读，MySQL 仍是唯一事实来源，缓存丢失会自动回源重算。 */
+    private static final String RANKLIST_CACHE_KEY = "competition:ranklist:%d";
+    private static final long RANKLIST_CACHE_TTL_SECONDS = 5L;
 
     private final CompetitionUserService competitionUserService;
     private final CompetitionProblemService competitionProblemService;
@@ -51,6 +55,8 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
     private final CompetitionTeamMemberMapper competitionTeamMemberMapper;
     private final CompetitionTeamService competitionTeamService;
     private final UserService userService;
+    private final RedisService redisService;
+    private final ObjectMapper objectMapper;
 
     @Autowired
     public CompetitionServiceImpl(
@@ -63,7 +69,9 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             CompetitionTeamMapper competitionTeamMapper,
             CompetitionTeamMemberMapper competitionTeamMemberMapper,
             @Lazy CompetitionTeamService competitionTeamService,
-            UserService userService
+            UserService userService,
+            RedisService redisService,
+            ObjectMapper objectMapper
     ) {
         this.competitionUserService=competitionUserService;
         this.competitionProblemService=competitionProblemService;
@@ -75,6 +83,8 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         this.competitionTeamMemberMapper=competitionTeamMemberMapper;
         this.competitionTeamService=competitionTeamService;
         this.userService=userService;
+        this.redisService=redisService;
+        this.objectMapper=objectMapper;
     }
 
     @Override
@@ -113,6 +123,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         if (competition==null){
             throw new BusinessException("比赛不存在或已被删除");
         }
+        enforceTimeFrozenAfterEnd(competition, beginTime, endTime);
         boolean need = Boolean.TRUE.equals(needPassword);
         if (need) {
             if (password != null && !password.isBlank()) {
@@ -143,7 +154,25 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             competition.setIsSettled(false);
         }
         this.updateById(competition);
+        invalidateRanklistCache(id);
         return new CompetitionVo(competition);
+    }
+
+    /**
+     * 比赛结束后冻结比赛时间：结算（尤其 OI 赛后统一评测）以 end_time 为时间边界，
+     * 结束后再改时间会让“已结算/已评测”的记录与新时间窗口错位。
+     * 管理员表单会把原时间原样带回，所以只在时间真的发生变化时拒绝，不影响改标题等其他信息。
+     */
+    private void enforceTimeFrozenAfterEnd(Competition competition, String beginTime, String endTime) {
+        LocalDateTime end = DateTimeUtils.parseOrNull(competition.getEndTime());
+        if (end == null || LocalDateTime.now(DateTimeUtils.BEIJING_ZONE).isBefore(end)) {
+            return;
+        }
+        boolean timeChanged = !Objects.equals(beginTime, competition.getBeginTime())
+                || !Objects.equals(endTime, competition.getEndTime());
+        if (timeChanged) {
+            throw new BusinessException("比赛已结束，不能再修改比赛时间");
+        }
     }
 
     private String normalizeParticipantType(String participantType) {
@@ -317,8 +346,43 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         return result;
     }
 
+    /**
+     * 榜单读接口：先读 Redis 短 TTL 缓存。榜单从 submission 表实时派生，缓存只用于
+     * 把“每个观众每 10 秒一次全量重算”合并为“每 5 秒最多一次”，Redis 不可用时自动回源。
+     */
     @Override
     public CompetitionRanklistVo getRanklist(Long competitionId) {
+        String cacheKey = ranklistCacheKey(competitionId);
+        String cached = redisService.getValueByKey(cacheKey);
+        if (cached != null && !cached.isBlank()) {
+            try {
+                return objectMapper.readValue(cached, CompetitionRanklistVo.class);
+            } catch (Exception e) {
+                logger.warn("读取榜单缓存失败，回源数据库: competitionId={}", competitionId, e);
+            }
+        }
+        CompetitionRanklistVo ranklist = buildRanklist(competitionId);
+        try {
+            redisService.setKeyOverwrite(cacheKey, objectMapper.writeValueAsString(ranklist),
+                    RANKLIST_CACHE_TTL_SECONDS);
+        } catch (Exception e) {
+            logger.warn("写入榜单缓存失败: competitionId={}", competitionId, e);
+        }
+        return ranklist;
+    }
+
+    private String ranklistCacheKey(Long competitionId) {
+        return String.format(RANKLIST_CACHE_KEY, competitionId);
+    }
+
+    private void invalidateRanklistCache(Long competitionId) {
+        if (competitionId != null && competitionId > 0) {
+            redisService.deleteKey(ranklistCacheKey(competitionId));
+        }
+    }
+
+    /** 结算任务需要最新数据，绕过缓存直接重算。 */
+    private CompetitionRanklistVo buildRanklist(Long competitionId) {
         Competition competition = this.baseMapper.selectById(competitionId);
         if (competition == null) {
             throw new BusinessException("比赛不存在");
@@ -332,9 +396,12 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             problemOrderMap.put(problemRanks.get(i).getId(), i);
         }
 
-        // 榜单/题目统计全部从 submission 表派生；只取需要展示的列，避免加载代码和错误详情
+        // 榜单/题目统计全部从 submission 表派生；只取需要展示的列，避免加载代码和错误详情。
+        // 未判完的提交在后续所有统计里都会被跳过，直接在 SQL 层过滤，减少传输和内存占用
+        // （OI 未结算时全部是“已保存”，这里会直接查到空集）。
         QueryWrapper<Submission> submissionWrapper = new QueryWrapper<>();
         submissionWrapper.eq("competition_id", competitionId)
+                .notIn("status", STATUS_SAVED, STATUS_PENDING, STATUS_JUDGING, STATUS_JUDGE_ERROR)
                 .select("id", "competition_id", "problem_id", "user_id", "team_id", "user_name", "status",
                         "create_time", "snowflake_id", "pass_count", "test_count")
                 .orderByAsc("create_time").orderByAsc("snowflake_id").orderByAsc("id");
@@ -518,6 +585,13 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         CompetitionRanklistVo ranklist = new CompetitionRanklistVo();
         ranklist.setProblems(problemRanks);
         ranklist.setUsers(rankUsers);
+        // 结束后的榜单仍有异步变化：ACM 尾单判题、OI 赛后统一结算。
+        // 把“还在评测中”和“OI 是否已结算”一并返回，前端据此决定是否继续轮询。
+        ranklist.setSettled(Boolean.TRUE.equals(competition.getIsSettled()));
+        Long pendingCount = submissionMapper.selectCount(new QueryWrapper<Submission>()
+                .eq("competition_id", competitionId)
+                .in("status", STATUS_PENDING, STATUS_JUDGING));
+        ranklist.setPendingCount(pendingCount == null ? 0L : pendingCount);
         return ranklist;
     }
 
@@ -553,7 +627,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
             submissionRankVo.setProblemId(submission.getProblemId());
             submissionRankVo.setProblemLabel(problemLabelMap.get(submission.getProblemId()));
             submissionRankVo.setStatus(submission.getStatus());
-            submissionRankVo.setResult(STATUS_ACCEPTED.equals(submission.getStatus()) ? "AC" : "WA");
+            submissionRankVo.setResult(toSubmissionResult(submission.getStatus()));
             submissionRankVo.setSubmitTime(submission.getCreateTime());
             int submitMinutes = calculateSolveMinutes(competition.getBeginTime(), submission.getCreateTime());
             submissionRankVo.setSubmitMinutes(submitMinutes);
@@ -573,7 +647,8 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         if (competition == null) {
             return;
         }
-        CompetitionRanklistVo ranklist = getRanklist(competitionId);
+        // 结算是写统计，必须基于最新提交重算，不能读可能滞后几秒的缓存
+        CompetitionRanklistVo ranklist = buildRanklist(competitionId);
         List<CompetitionRanklistVo.ProblemRankVo> problems = ranklist.getProblems();
         if (problems == null || problems.isEmpty()) {
             return;
@@ -635,6 +710,20 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         }
     }
 
+    @Override
+    public void reopenSettlement(Long competitionId) {
+        if (competitionId == null || competitionId <= 0) {
+            return;
+        }
+        // 只有已结算的比赛才需要翻回未结算；正常比赛期间是空更新，不会产生额外负担。
+        // 这样即使某条“已保存”记录晚于结算收尾检查才落库，也会被下一轮结算重新扫描到。
+        this.update(new LambdaUpdateWrapper<Competition>()
+                .eq(Competition::getId, competitionId)
+                .eq(Competition::getRule, "OI")
+                .eq(Competition::getIsSettled, true)
+                .set(Competition::getIsSettled, false));
+    }
+
     private CompetitionRanklistVo.UserRankVo createEmptyRankUser(Long id, String name,
                                                                  List<CompetitionRanklistVo.ProblemRankVo> problems) {
         CompetitionRanklistVo.UserRankVo userRankVo = new CompetitionRanklistVo.UserRankVo();
@@ -656,6 +745,26 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
 
     private String userRankKey(Long userId) {
         return "U" + userId;
+    }
+
+    /**
+     * 展开提交明细时使用的简短结果标记。
+     * 未出结果的提交不能一律显示成 WA，否则“等待评测 / 评测中 / OI 已保存”会被误读成答错。
+     */
+    private String toSubmissionResult(String status) {
+        if (STATUS_ACCEPTED.equals(status)) {
+            return "AC";
+        }
+        if (STATUS_PENDING.equals(status)) {
+            return "PENDING";
+        }
+        if (STATUS_JUDGING.equals(status)) {
+            return "JUDGING";
+        }
+        if (STATUS_SAVED.equals(status)) {
+            return "SAVED";
+        }
+        return "WA";
     }
 
     private boolean isJudgedStatus(String status) {
@@ -757,6 +866,7 @@ public class CompetitionServiceImpl extends ServiceImpl<CompetitionMapper, Compe
         submissionService.deleteSubmissionsByCompetitionId(id);
         userSolvedProblemService.deleteCompetition(id);
         this.removeById(id);
+        invalidateRanklistCache(id);
     }
 
     @Override
