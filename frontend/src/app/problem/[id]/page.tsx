@@ -434,7 +434,6 @@ const ProblemDetail: React.FC = () => {
     <Button
       loading={codeLoading.test}
       onClick={handleTestCode}
-      disabled={!problem.examples?.length}
       style={{ padding: '0 16px', height: 32, fontSize: 14 }}
     >
       自测运行

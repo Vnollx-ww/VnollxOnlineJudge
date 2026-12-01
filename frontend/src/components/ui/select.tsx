@@ -29,6 +29,8 @@ interface SelectProps<T extends SelectValue = SelectValue> {
   optionFilterProp?: string;
   filterOption?: (input: string, option: unknown) => boolean;
   dropdownWidth?: number;
+  /** 下拉列表最多同时可见的选项数（按每项 45px 估算）。默认 5.5。 */
+  maxVisibleOptions?: number;
 }
 
 const sizeClassMap = {
@@ -57,13 +59,14 @@ function CustomSelect<T extends SelectValue = SelectValue>({
   optionFilterProp: _optionFilterProp,
   filterOption: _filterOption,
   dropdownWidth: preferredDropdownWidth,
+  maxVisibleOptions = MAX_VISIBLE_OPTIONS,
 }: SelectProps<T>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [listMaxHeight, setListMaxHeight] = useState<number>(
-    OPTION_HEIGHT * MAX_VISIBLE_OPTIONS + DROPDOWN_VERTICAL_PADDING,
+    OPTION_HEIGHT * maxVisibleOptions + DROPDOWN_VERTICAL_PADDING,
   );
   const multiple = mode === 'multiple';
 
@@ -82,7 +85,7 @@ function CustomSelect<T extends SelectValue = SelectValue>({
           const triggerWidth = rects.reference.width;
           const desiredWidth = Math.max(triggerWidth, preferredDropdownWidth ?? 320);
           const cappedWidth = Math.min(desiredWidth, 640);
-          const maxList = OPTION_HEIGHT * MAX_VISIBLE_OPTIONS + DROPDOWN_VERTICAL_PADDING;
+          const maxList = OPTION_HEIGHT * maxVisibleOptions + DROPDOWN_VERTICAL_PADDING;
           const maxHeight = Math.max(OPTION_HEIGHT, Math.min(maxList, availableHeight));
           Object.assign(elements.floating.style, {
             width: `${cappedWidth}px`,

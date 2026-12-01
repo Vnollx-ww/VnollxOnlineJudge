@@ -238,6 +238,7 @@ const CompetitionProblemDetail: React.FC = () => {
           loading={competitionProblemsLoading}
           placeholder="切换题目"
           className="w-56 max-w-[min(28vw,224px)]"
+          maxVisibleOptions={10}
           onChange={(targetId) => {
             if (String(targetId) !== String(problem.id)) {
               navigate(`/competition/${competitionId}/problem/${targetId}`);
@@ -466,7 +467,7 @@ const CompetitionProblemDetail: React.FC = () => {
     <Button
       loading={codeLoading.test}
       onClick={handleTestCode}
-      disabled={isCompetitionEnd || isUserCompetitionEnded || codeLoading.submit || !problem.examples?.length}
+      disabled={isCompetitionEnd || isUserCompetitionEnded || codeLoading.submit}
       style={{ padding: '0 16px', height: 32, fontSize: 14 }}
       title={submitDisabledReason || undefined}
     >

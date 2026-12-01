@@ -547,6 +547,7 @@ export const useProblemDetail = () => {
       setModifiedExamples({});
     } else {
       setExampleInputs({});
+      setActiveExampleTab(0);
     }
   }, [problem?.id]);
 
@@ -568,7 +569,9 @@ export const useProblemDetail = () => {
       toast('请先输入代码');
       return;
     }
-    if (!currentExample?.output) {
+    const hasExamples = Boolean(problem?.examples?.length);
+    const customRun = !hasExamples || isCustomTest;
+    if (hasExamples && !currentExample?.output) {
       toast('该题目没有提供样例，无法测试');
       return;
     }
@@ -585,8 +588,8 @@ export const useProblemDetail = () => {
         option: language,
         problemId: String(problem!.id),
         inputExample: currentTestInput,
-        outputExample: matchedExample?.output ?? currentExample.output,
-        customTest: isCustomTest,
+        outputExample: customRun ? undefined : (matchedExample?.output ?? currentExample?.output ?? ''),
+        customTest: customRun,
       };
       const data = (await judgeApi.test<{
         status?: string;
@@ -608,12 +611,14 @@ export const useProblemDetail = () => {
         testCount?: number | null;
       }>;
       if (data.code === 200) {
-        if (isCustomTest) {
+        if (customRun) {
           setRunResult({
             variant: 'info',
             source: 'test',
-            headline: '自定义测试完成',
-            description: '已使用自定义输入运行你的程序，下方为程序实际输出。',
+            headline: hasExamples ? '自定义测试完成' : '自测运行完成',
+            description: hasExamples
+              ? '已使用自定义输入运行你的程序，下方为程序实际输出。'
+              : '该题目未提供公开样例，已使用输入框内容运行程序，下方为程序实际输出。',
             diff: { input: currentTestInput, actual: data.data.actualOutput || '' },
           });
         } else {
