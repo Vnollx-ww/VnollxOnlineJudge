@@ -153,6 +153,7 @@ const AdminPractices: React.FC = () => {
         footer={null}
         width={600}
         centered
+        maskClosable={false}
       >
         <form
           className="space-y-4"
@@ -259,6 +260,7 @@ const AdminPractices: React.FC = () => {
         footer={null}
         centered
         width={700}
+        maskClosable={false}
       >
         <div className="mb-4">
           <Input.Search

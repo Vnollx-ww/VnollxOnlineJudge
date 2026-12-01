@@ -281,6 +281,7 @@ const AdminPermissions: React.FC = () => {
           setSelectedRoleToAssign(null);
         }}
         footer={null}
+        maskClosable={false}
       >
         <div className="mb-4">
           <span>
@@ -392,6 +393,7 @@ const AdminPermissions: React.FC = () => {
           setSelectedPermissionsToAssign([]);
         }}
         footer={null}
+        maskClosable={false}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <span>

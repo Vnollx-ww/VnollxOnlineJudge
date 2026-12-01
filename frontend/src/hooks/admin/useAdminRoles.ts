@@ -100,8 +100,11 @@ export const useAdminRoles = () => {
   };
 
   const handleAddRole = () => {
+    // 编辑模式关闭后再次新建，丢弃残留的编辑内容；新建未保存的草稿则保留
+    if (editingRole) {
+      setRoleForm(defaultRoleForm);
+    }
     setEditingRole(null);
-    setRoleForm(defaultRoleForm);
     setRoleModalVisible(true);
   };
 
@@ -126,6 +129,7 @@ export const useAdminRoles = () => {
         if (data.code === 200) {
           toast.success('更新角色成功');
           setRoleModalVisible(false);
+          setRoleForm(defaultRoleForm);
           const nextRole = data.data || { ...editingRole, ...values };
           setRoles((current) => current.map((role) => (role.id === editingRole.id ? { ...role, ...nextRole } : role)));
           setSelectedRole((current) => (current?.id === editingRole.id ? { ...current, ...nextRole } : current));
@@ -137,6 +141,7 @@ export const useAdminRoles = () => {
         if (data.code === 200) {
           toast.success('创建角色成功');
           setRoleModalVisible(false);
+          setRoleForm(defaultRoleForm);
           if (data.data) setRoles((current) => [data.data!, ...current]);
         } else {
           toast.error((data as any).msg || '创建失败');

@@ -4,7 +4,7 @@ import Select from '@/components/ui/select';
 import Input from '@/components/ui/input';
 import PermissionGuard from '@/components/common/permission-guard';
 import { PermissionCode } from '@/constants/permissions';
-import { useAdminRoles, defaultPermissionForm, type Role, type Permission } from '@/hooks/admin/useAdminRoles';
+import { useAdminRoles, type Role, type Permission } from '@/hooks/admin/useAdminRoles';
 
 const AdminRoles: React.FC = () => {
   const {
@@ -35,7 +35,6 @@ const AdminRoles: React.FC = () => {
     setSelectedPermissionsToAssign,
     roleForm,
     permissionFormValues,
-    setPermissionFormValues,
     loadRoles,
     handleRoleSelect,
     handleAddRole,
@@ -130,6 +129,7 @@ const AdminRoles: React.FC = () => {
         footer={null}
         width={500}
         centered
+        maskClosable={false}
       >
         <form
           className="space-y-4"
@@ -242,6 +242,7 @@ const AdminRoles: React.FC = () => {
           setSelectedPermissionsToAssign([]);
         }}
         footer={null}
+        maskClosable={false}
       >
         <div className="space-y-3">
           <div className="flex justify-end gap-2">
@@ -311,12 +312,10 @@ const AdminRoles: React.FC = () => {
         title="新建权限"
         open={permissionModalVisible}
         centered
-        onCancel={() => {
-          setPermissionModalVisible(false);
-          setPermissionFormValues(defaultPermissionForm);
-        }}
+        onCancel={() => setPermissionModalVisible(false)}
         footer={null}
         width={500}
+        maskClosable={false}
       >
         <form
           className="space-y-4"
@@ -339,10 +338,7 @@ const AdminRoles: React.FC = () => {
           </Field>
           <div className="mb-0">
             <div className="flex justify-end gap-2">
-              <Button onClick={() => {
-                setPermissionModalVisible(false);
-                setPermissionFormValues(defaultPermissionForm);
-              }}>取消</Button>
+              <Button onClick={() => setPermissionModalVisible(false)}>取消</Button>
               <Button
                 type="primary"
                 htmlType="submit"

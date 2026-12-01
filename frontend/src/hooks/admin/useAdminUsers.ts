@@ -93,8 +93,11 @@ export const useAdminUsers = () => {
   }, []);
 
   const handleAdd = () => {
+    // 编辑模式关闭后再次新建，丢弃残留的编辑内容；新建未保存的草稿则保留
+    if (editingUser) {
+      setUserForm(defaultUserForm);
+    }
     setEditingUser(null);
-    setUserForm(defaultUserForm);
     setModalVisible(true);
   };
 
@@ -133,6 +136,7 @@ export const useAdminUsers = () => {
         if (data.code === 200) {
           toast.success('更新用户成功');
           setModalVisible(false);
+          setUserForm(defaultUserForm);
           await loadUsers();
         } else {
           toast.error((data as any).msg || '更新失败');
@@ -142,6 +146,7 @@ export const useAdminUsers = () => {
         if (data.code === 200) {
           toast.success('添加用户成功');
           setModalVisible(false);
+          setUserForm(defaultUserForm);
           await loadUsers();
         } else {
           toast.error((data as any).msg || '添加失败');

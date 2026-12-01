@@ -231,6 +231,7 @@ const AdminUsers: React.FC = () => {
         onCancel={() => setModalVisible(false)}
         footer={null}
         centered
+        maskClosable={false}
       >
         <form
           className="space-y-4"

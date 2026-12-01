@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { acquireBodyScrollLock, releaseBodyScrollLock } from '@/utils/bodyScrollLock';
+import { OVERLAY_CLOSE_EVENT } from '@/constants/ui-events';
 
 interface ModalProps {
   open: boolean;
@@ -39,7 +40,8 @@ function Modal({
   cancelText = '取消',
   centered: _centered,
   closable = true,
-  maskClosable = true,
+  // 默认不允许点击遮罩关闭，避免误触外部区域导致弹窗（及未保存的表单内容）丢失
+  maskClosable = false,
   confirmLoading,
   okButtonProps,
   zIndex = 1000,
@@ -60,6 +62,15 @@ function Modal({
       releaseBodyScrollLock();
     };
   }, [open, close, closable]);
+
+  // 关闭时广播事件，让浮层（如下拉框）一并收起，避免弹窗关了下拉框还留在屏幕上
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    if (wasOpenRef.current && !open) {
+      document.dispatchEvent(new Event(OVERLAY_CLOSE_EVENT));
+    }
+    wasOpenRef.current = open;
+  }, [open]);
 
   if (!open && destroyOnClose) return null;
 

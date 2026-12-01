@@ -148,7 +148,7 @@ const AdminDicts: React.FC = () => {
         </section>
       </div>
 
-      <Modal title={editingTypeId ? '编辑字典类型' : '新增字典类型'} open={typeModalVisible} onCancel={() => setTypeModalVisible(false)} footer={null} width={560} centered>
+      <Modal title={editingTypeId ? '编辑字典类型' : '新增字典类型'} open={typeModalVisible} onCancel={() => setTypeModalVisible(false)} footer={null} width={560} centered maskClosable={false}>
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); saveType(); }}>
           <Field label="字典名称"><Input value={typeForm.dictName} onChange={(event) => updateTypeForm('dictName', event.target.value)} placeholder="如：用户性别" /></Field>
           <Field label="类型编码"><Input value={typeForm.dictType} onChange={(event) => updateTypeForm('dictType', event.target.value)} placeholder="如：sys_user_sex" /></Field>
@@ -158,7 +158,7 @@ const AdminDicts: React.FC = () => {
         </form>
       </Modal>
 
-      <Modal title={editingDataId ? '编辑字典数据' : '新增字典数据'} open={dataModalVisible} onCancel={() => setDataModalVisible(false)} footer={null} width={680} centered>
+      <Modal title={editingDataId ? '编辑字典数据' : '新增字典数据'} open={dataModalVisible} onCancel={() => setDataModalVisible(false)} footer={null} width={680} centered maskClosable={false}>
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); saveData(); }}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="字典类型"><Input value={dataForm.dictType} disabled /></Field>

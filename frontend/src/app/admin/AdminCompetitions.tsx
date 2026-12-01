@@ -335,6 +335,7 @@ const AdminCompetitions: React.FC = () => {
         footer={null}
         width={600}
         centered
+        maskClosable={false}
       >
         <form
           className="space-y-4"
@@ -413,6 +414,7 @@ const AdminCompetitions: React.FC = () => {
         footer={null}
         width={760}
         centered
+        maskClosable={false}
       >
         <div className="space-y-4">
           <p className="text-sm" style={{ color: 'var(--gemini-text-tertiary)' }}>
@@ -670,6 +672,7 @@ const AdminCompetitions: React.FC = () => {
         centered
         width={700}
         zIndex={1100}
+        maskClosable={false}
       >
         <div className="mb-4">
           <Input.Search

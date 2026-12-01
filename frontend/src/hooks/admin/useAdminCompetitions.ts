@@ -142,8 +142,11 @@ export const useAdminCompetitions = () => {
   }, [loading, competitions.length, currentPage, total]);
 
   const handleAdd = () => {
+    // 编辑模式下关闭后再次新建，丢弃残留的编辑内容；新建未保存的草稿则保留
+    if (editingCompetition) {
+      setCompetitionForm(defaultCompetitionForm);
+    }
     setEditingCompetition(null);
-    setCompetitionForm(defaultCompetitionForm);
     setModalVisible(true);
   };
 
@@ -277,6 +280,7 @@ export const useAdminCompetitions = () => {
       if (data.code === 200) {
         toast.success(editingCompetition ? '更新比赛成功' : '创建比赛成功');
         setModalVisible(false);
+        setCompetitionForm(defaultCompetitionForm);
         await loadCompetitions();
       } else {
         toast.error((data as any).msg || '操作失败');

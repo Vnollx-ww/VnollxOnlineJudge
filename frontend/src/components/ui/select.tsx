@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { autoUpdate, flip, offset, shift, size as sizeMiddleware, useFloating } from '@floating-ui/react-dom';
+import { OVERLAY_CLOSE_EVENT } from '@/constants/ui-events';
 
 type SelectValue = string | number;
 
@@ -129,6 +130,16 @@ function CustomSelect<T extends SelectValue = SelectValue>({
     };
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, []);
+
+  // 所在弹窗 / 抽屉关闭时（含 Esc、程序化关闭），一并收起下拉框
+  useEffect(() => {
+    const handleOverlayClose = () => {
+      setOpen(false);
+      setKeyword('');
+    };
+    document.addEventListener(OVERLAY_CLOSE_EVENT, handleOverlayClose);
+    return () => document.removeEventListener(OVERLAY_CLOSE_EVENT, handleOverlayClose);
   }, []);
 
   const emitChange = (nextValue: T | T[] | undefined) => {

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { Table, Tag, Avatar, Modal, Button, Spin, Popconfirm, Drawer } from '@/components';
+import { Table, Tag, Avatar, Button, Spin, Popconfirm, Drawer, MetricCard } from '@/components';
 import { DifficultyBadge, JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badge';
 import PagePagination from '@/components/common/page-pagination';
 import Input from '@/components/ui/input';
@@ -7,9 +7,10 @@ import {
   ArrowLeft,
   MessageSquare,
   BookOpen,
-  Edit,
   Minimize2,
   History,
+  Clock,
+  HardDrive,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import 'highlight.js/styles/github.css';
@@ -282,14 +283,6 @@ const ProblemDetail: React.FC = () => {
         <Button
           variant="outlined"
           className="!text-[var(--gemini-text-primary)] hover:!text-[var(--gemini-accent-strong)]"
-          icon={<Edit className="w-4 h-4" />}
-          onClick={() => navigate(`/problem/${problem.id}/solutions/publish`, { state: { title: problem.title } })}
-        >
-          发布题解
-        </Button>
-        <Button
-          variant="outlined"
-          className="!text-[var(--gemini-text-primary)] hover:!text-[var(--gemini-accent-strong)]"
           icon={<MessageSquare className="w-4 h-4" />}
           onClick={() => setCommentsOpen(true)}
         >
@@ -513,51 +506,69 @@ const ProblemDetail: React.FC = () => {
         placement="right"
         width={Math.min(760, typeof window !== 'undefined' ? window.innerWidth : 760)}
         open={mySubmissionsOpen}
-        onClose={() => setMySubmissionsOpen(false)}
+        onClose={() => {
+          setMySubmissionsOpen(false);
+          setCurrentSubmission(null);
+        }}
         destroyOnClose={false}
       >
-        <Table<Submission>
-          columns={mySubmissionColumns}
-          dataSource={mySubmissions}
-          loading={mySubmissionsLoading}
-          rowKey="id"
-        />
-        <PagePagination
-          current={mySubmissionsPage}
-          total={mySubmissionsTotal}
-          pageSize={mySubmissionsPageSize}
-          showQuickJumper={false}
-          onChange={(page) => {
-            setMySubmissionsPage(page);
-            loadMySubmissions(page);
-          }}
-          className="mt-4"
-        />
-      </Drawer>
+        {currentSubmission ? (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button icon={<ArrowLeft className="w-4 h-4" />} onClick={() => setCurrentSubmission(null)}>
+                返回提交列表
+              </Button>
+              {currentSubmission.language ? <LanguageBadge language={currentSubmission.language} /> : <Tag>-</Tag>}
+              {currentSubmission.status ? <JudgeStatusBadge status={currentSubmission.status} /> : <Tag>-</Tag>}
+              <span className="text-sm" style={{ color: 'var(--gemini-text-secondary)' }}>
+                {currentSubmission.createTime ? dayjs(currentSubmission.createTime).format('YYYY-MM-DD HH:mm:ss') : '-'}
+              </span>
+            </div>
 
-      <Modal
-        title={`提交详情 #${currentSubmission?.id ?? ''}`}
-        open={!!currentSubmission}
-        onCancel={() => setCurrentSubmission(null)}
-        footer={null}
-        width={Math.min(820, typeof window !== 'undefined' ? window.innerWidth - 32 : 820)}
-      >
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {currentSubmission?.language ? <LanguageBadge language={currentSubmission.language} /> : <Tag>-</Tag>}
-            {currentSubmission?.status ? <JudgeStatusBadge status={currentSubmission.status} /> : <Tag>-</Tag>}
-            <span className="text-sm" style={{ color: 'var(--gemini-text-secondary)' }}>
-              {currentSubmission?.createTime ? dayjs(currentSubmission.createTime).format('YYYY-MM-DD HH:mm:ss') : '-'}
-            </span>
+            <div className="grid grid-cols-2 gap-3">
+              <MetricCard
+                icon={<Clock className="w-4 h-4" />}
+                label="运行时间"
+                value={currentSubmission.time != null ? `${currentSubmission.time} ms` : '暂无'}
+              />
+              <MetricCard
+                icon={<HardDrive className="w-4 h-4" />}
+                label="占用内存"
+                value={currentSubmission.memory != null ? `${currentSubmission.memory} MB` : '暂无'}
+              />
+            </div>
+
+            <SubmissionCodeBlock
+              copyPlacement="top-bar"
+              language={currentSubmission.language}
+              code={currentSubmission.code}
+              copySuccessText="代码已复制"
+              copyFailText="复制失败，请手动复制"
+              maxHeight="50vh"
+            />
           </div>
-          <SubmissionCodeBlock
-            language={currentSubmission?.language}
-            code={currentSubmission?.code}
-            copySuccessText="代码已复制"
-            copyFailText="复制失败，请手动复制"
-          />
-        </div>
-      </Modal>
+        ) : (
+          <>
+            <Table<Submission>
+              columns={mySubmissionColumns}
+              dataSource={mySubmissions}
+              loading={mySubmissionsLoading}
+              rowKey="id"
+            />
+            <PagePagination
+              current={mySubmissionsPage}
+              total={mySubmissionsTotal}
+              pageSize={mySubmissionsPageSize}
+              showQuickJumper={false}
+              onChange={(page) => {
+                setMySubmissionsPage(page);
+                loadMySubmissions(page);
+              }}
+              className="mt-4"
+            />
+          </>
+        )}
+      </Drawer>
 
       {/* 评论抽屉 */}
       <Drawer

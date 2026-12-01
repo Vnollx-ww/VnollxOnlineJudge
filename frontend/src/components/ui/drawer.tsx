@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { acquireBodyScrollLock, releaseBodyScrollLock } from '@/utils/bodyScrollLock';
+import { OVERLAY_CLOSE_EVENT } from '@/constants/ui-events';
 
 interface DrawerProps {
   open?: boolean;
@@ -42,6 +43,15 @@ const Drawer: React.FC<DrawerProps> = ({
       releaseBodyScrollLock();
     };
   }, [open, onClose, closable]);
+
+  // 关闭时广播事件，让浮层（如下拉框）一并收起，避免抽屉关了下拉框还留在屏幕上
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    if (wasOpenRef.current && !open) {
+      document.dispatchEvent(new Event(OVERLAY_CLOSE_EVENT));
+    }
+    wasOpenRef.current = open;
+  }, [open]);
 
   if (!open && destroyOnClose) return null;
 

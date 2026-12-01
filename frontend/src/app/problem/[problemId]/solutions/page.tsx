@@ -1,5 +1,5 @@
-import { Tag, Empty, Button } from '@/components';
-import { ArrowLeft, Edit3, User, Clock } from 'lucide-react';
+import { Tag, Button, EmptyState } from '@/components';
+import { ArrowLeft, Edit3, User, Clock, FileText } from 'lucide-react';
 import dayjs from 'dayjs';
 import PermissionGuard from '@/components/common/permission-guard';
 import { PermissionCode } from '@/constants/permissions';
@@ -37,12 +37,12 @@ const SolutionListPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-full w-full">
-      <div className="w-full space-y-6">
+    <div className="flex min-h-[calc(100vh-3rem)] w-full flex-col">
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-6">
         {/* Header Card - Gemini 风格 */}
         <div className="gemini-card">
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between flex-wrap gap-3">
               <Button
                 icon={<ArrowLeft className="w-4 h-4" />}
                 onClick={() => navigate(`/problem/${problemId}`)}
@@ -50,46 +50,48 @@ const SolutionListPage: React.FC = () => {
               >
                 返回题目详情
               </Button>
+              <PermissionGuard permission={PermissionCode.SOLVE_CREATE}>
+                <Button
+                  type="primary"
+                  icon={<Edit3 className="w-4 h-4" />}
+                  onClick={handlePublish}
+                  style={{
+                    backgroundColor: 'var(--gemini-accent)',
+                    color: 'var(--gemini-accent-text)',
+                    border: 'none'
+                  }}
+                >
+                  发布题解
+                </Button>
+              </PermissionGuard>
             </div>
-            <div className="mb-4">
-              <h2 className="mb-2 text-2xl font-semibold" style={{ color: 'var(--gemini-text-primary)' }}>{pageTitle}</h2>
-              <p style={{ color: 'var(--gemini-text-secondary)' }}>分享你的解题思路，帮助更多同学</p>
-            </div>
-            <div className="flex gap-4 mb-4">
-              <div 
-                className="rounded-2xl px-6 py-4"
-                style={{ backgroundColor: 'var(--gemini-bg)' }}
-              >
-                <span style={{ color: 'var(--gemini-text-tertiary)' }} className="text-sm">题目 ID</span>
-                <div className="text-xl font-bold" style={{ color: 'var(--gemini-accent-strong)' }}>{problemId}</div>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--gemini-text-primary)' }}>{pageTitle}</h2>
+                <p className="m-0 mt-1" style={{ color: 'var(--gemini-text-secondary)' }}>分享你的解题思路，帮助更多同学</p>
               </div>
-              <div 
-                className="rounded-2xl px-6 py-4"
-                style={{ backgroundColor: 'var(--gemini-bg)' }}
-              >
-                <span style={{ color: 'var(--gemini-text-tertiary)' }} className="text-sm">题解数量</span>
-                <div className="text-xl font-bold" style={{ color: 'var(--gemini-success)' }}>{solutions.length}</div>
+              <div className="flex flex-wrap gap-2">
+                <span
+                  className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm"
+                  style={{ backgroundColor: 'var(--gemini-bg)' }}
+                >
+                  <span style={{ color: 'var(--gemini-text-tertiary)' }}>题目 ID</span>
+                  <span className="font-bold" style={{ color: 'var(--gemini-accent-strong)' }}>{problemId}</span>
+                </span>
+                <span
+                  className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm"
+                  style={{ backgroundColor: 'var(--gemini-bg)' }}
+                >
+                  <span style={{ color: 'var(--gemini-text-tertiary)' }}>题解数量</span>
+                  <span className="font-bold" style={{ color: 'var(--gemini-success)' }}>{solutions.length}</span>
+                </span>
               </div>
             </div>
-            <PermissionGuard permission={PermissionCode.SOLVE_CREATE}>
-              <Button 
-                type="primary" 
-                icon={<Edit3 className="w-4 h-4" />} 
-                onClick={handlePublish}
-                style={{ 
-                  backgroundColor: 'var(--gemini-accent)',
-                  color: 'var(--gemini-accent-text)',
-                  border: 'none'
-                }}
-              >
-                发布题解
-              </Button>
-            </PermissionGuard>
           </div>
         </div>
 
         {/* Solutions List - Gemini 风格 */}
-        <div className="space-y-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
           {loading ? (
             <div className="gemini-card">
               <div className="animate-pulse space-y-3">
@@ -112,8 +114,11 @@ const SolutionListPage: React.FC = () => {
               </Button>
             </div>
           ) : solutions.length === 0 ? (
-            <div className="gemini-card">
-              <Empty description="暂无题解，快来成为第一位分享者吧" />
+            <div className="gemini-card flex flex-1 flex-col" style={{ transition: 'none' }}>
+              <EmptyState
+                icon={<FileText className="h-12 w-12" />}
+                title="暂无题解，快来成为第一位分享者吧"
+              />
             </div>
           ) : (
             solutions.map((item) => (

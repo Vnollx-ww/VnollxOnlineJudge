@@ -260,6 +260,7 @@ const AdminProblems: React.FC = () => {
         footer={null}
         width={1100}
         centered
+        maskClosable={false}
       >
         <form
           className="space-y-4"

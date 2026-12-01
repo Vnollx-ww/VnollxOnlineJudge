@@ -125,8 +125,11 @@ export const useAdminDicts = () => {
   }, [selectedType?.dictType]);
 
   const openCreateType = () => {
+    // 编辑模式关闭后再次新建，丢弃残留的编辑内容；新建未保存的草稿则保留
+    if (editingTypeId) {
+      setTypeForm(defaultTypeForm);
+    }
     setEditingTypeId(null);
-    setTypeForm(defaultTypeForm);
     setTypeModalVisible(true);
   };
 
@@ -147,7 +150,12 @@ export const useAdminDicts = () => {
       return;
     }
     setEditingDataId(null);
-    setDataForm({ ...defaultDataForm, dictType: selectedType.dictType });
+    // 编辑模式关闭后再次新建，丢弃残留的编辑内容；新建未保存的草稿则保留
+    setDataForm((current) => (
+      editingDataId
+        ? { ...defaultDataForm, dictType: selectedType.dictType }
+        : { ...current, dictType: selectedType.dictType }
+    ));
     setDataModalVisible(true);
   };
 
@@ -177,6 +185,7 @@ export const useAdminDicts = () => {
       if (res.code === 200) {
         toast.success(editingTypeId ? '字典类型已更新' : '字典类型已创建');
         setTypeModalVisible(false);
+        setTypeForm(defaultTypeForm);
         if (res.data) {
           if (editingTypeId) {
             setTypes((current) => current.map((item) => (item.id === res.data!.id ? res.data! : item)));
@@ -205,6 +214,7 @@ export const useAdminDicts = () => {
       if (res.code === 200) {
         toast.success(editingDataId ? '字典数据已更新' : '字典数据已创建');
         setDataModalVisible(false);
+        setDataForm(defaultDataForm);
         if (res.data) {
           if (editingDataId) {
             setDataList((current) => current.map((item) => (item.id === res.data!.id ? res.data! : item)));

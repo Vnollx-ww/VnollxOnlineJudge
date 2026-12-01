@@ -118,6 +118,8 @@ export const useAdminProblems = () => {
   }, [loading, problems.length, currentPage, total]);
 
   const showModal = async (problem: Problem | null = null) => {
+    // 新建时保留未保存的草稿；从编辑切回新建才清空表单
+    const switchingFromEdit = !problem && !!editingProblem;
     setEditingProblem(problem);
     setModalVisible(true);
     if (problem) {
@@ -147,7 +149,7 @@ export const useAdminProblems = () => {
       } catch {
         setExamplesList([{ input: '', output: '', sortOrder: 0 }]);
       }
-    } else {
+    } else if (switchingFromEdit) {
       setProblemForm(defaultProblemForm);
       setTags([]);
       setTestCaseFiles([]);
@@ -211,6 +213,11 @@ export const useAdminProblems = () => {
       if (data.code === 200) {
         toast.success(editingProblem ? '更新题目成功' : '创建题目成功');
         setModalVisible(false);
+        setProblemForm(defaultProblemForm);
+        setTags([]);
+        setTestCaseFiles([]);
+        setCheckerFiles([]);
+        setExamplesList([{ input: '', output: '', sortOrder: 0 }]);
         await loadProblems();
       } else {
         toast.error((data as any).msg || '操作失败');

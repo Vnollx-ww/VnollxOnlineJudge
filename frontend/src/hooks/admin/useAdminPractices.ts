@@ -82,8 +82,11 @@ export const useAdminPractices = () => {
   }, [loading, practices.length, currentPage, total]);
 
   const handleAdd = () => {
+    // 编辑模式关闭后再次新建，丢弃残留的编辑内容；新建未保存的草稿则保留
+    if (editingPractice) {
+      setPracticeForm(defaultPracticeForm);
+    }
     setEditingPractice(null);
-    setPracticeForm(defaultPracticeForm);
     setModalVisible(true);
   };
 
@@ -195,6 +198,7 @@ export const useAdminPractices = () => {
       if (data.code === 200) {
         toast.success(editingPractice ? '更新练习成功' : '创建练习成功');
         setModalVisible(false);
+        setPracticeForm(defaultPracticeForm);
         await loadPractices();
       } else {
         toast.error((data as any).msg || '操作失败');

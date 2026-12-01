@@ -25,8 +25,8 @@ const SolutionPublishPage: React.FC = () => {
   } = useSolutionPublish();
 
   return (
-    <div className="min-h-full w-full">
-      <div className="w-full space-y-6">
+    <div className="flex min-h-[calc(100vh-3rem)] w-full flex-col">
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-6">
         {/* Info Card - Gemini 风格 */}
         <div className="gemini-card">
           <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
@@ -48,8 +48,8 @@ const SolutionPublishPage: React.FC = () => {
         </div>
 
         {/* Form Card - Gemini 风格 */}
-        <div className="gemini-card">
-          <div className="flex flex-col gap-6">
+        <div className="gemini-card flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col gap-6">
             <div>
               <h4 className="mb-2 text-lg font-semibold" style={{ color: 'var(--gemini-text-primary)' }}>题目信息</h4>
               <p style={{ color: 'var(--gemini-text-secondary)' }}>
@@ -67,7 +67,7 @@ const SolutionPublishPage: React.FC = () => {
                 size="large"
               />
             </div>
-            <div>
+            <div className="flex min-h-0 flex-1 flex-col">
               <div className="flex items-center justify-between mb-2">
                 <h4 className="m-0 text-lg font-semibold" style={{ color: 'var(--gemini-text-primary)' }}>题解内容</h4>
                 <div className="flex items-center gap-2">
@@ -79,13 +79,16 @@ const SolutionPublishPage: React.FC = () => {
                   </Button>
                 </div>
               </div>
-              <TextArea
-                rows={16}
-                placeholder="支持 Markdown/代码块/数学公式..."
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="!rounded-2xl !font-mono"
-              />
+              <div className="flex min-h-0 flex-1 flex-col [&>div]:h-full">
+                <TextArea
+                  rows={16}
+                  placeholder="支持 Markdown/代码块/数学公式..."
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  className="!h-full !rounded-2xl !font-mono"
+                  style={{ minHeight: '16rem', transition: 'none' }}
+                />
+              </div>
             </div>
             <div className="text-right">
               <Button 
