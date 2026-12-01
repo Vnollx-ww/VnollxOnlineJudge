@@ -17,6 +17,8 @@ export type TagMultiSelectProps = {
   onChange: (next: string[]) => void;
   /** 占位文案，未选时显示。 */
   placeholder?: string;
+  /** 触发器尺寸，与 Input 的 size 对齐。默认 middle。 */
+  size?: 'middle' | 'large';
   /** 触发器宽度。默认 240。 */
   triggerWidth?: number | string;
   /** 弹层宽度。默认 360。 */
@@ -38,6 +40,7 @@ export default function TagMultiSelect({
   value,
   onChange,
   placeholder = '选择标签',
+  size = 'middle',
   triggerWidth = 240,
   panelWidth = 360,
   panelMaxHeight = 288,
@@ -58,7 +61,9 @@ export default function TagMultiSelect({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-10 w-full items-center justify-between rounded-full border px-4 text-sm transition-all"
+        className={`flex w-full items-center justify-between rounded-full border px-4 transition-all ${
+          size === 'large' ? 'h-11 text-base' : 'h-10 text-sm'
+        }`}
         style={{
           borderColor: open ? 'var(--gemini-accent)' : 'var(--gemini-border)',
           backgroundColor: 'var(--gemini-surface)',

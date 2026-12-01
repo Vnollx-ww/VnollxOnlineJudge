@@ -43,7 +43,7 @@ export const useSubmissions = () => {
   const [statusOptions, setStatusOptions] = useState<{ value: string; label: ReactNode }[]>([]);
   const [languageOptions, setLanguageOptions] = useState<{ value: string; label: ReactNode }[]>([]);
   const [onlyMine, setOnlyMine] = useState(false);
-  const [codeModalVisible, setCodeModalVisible] = useState(false);
+  const [codeDrawerVisible, setCodeDrawerVisible] = useState(false);
   const [currentSubmission, setCurrentSubmission] = useState<Submission | null>(null);
 
   const pageSize = SUBMISSIONS_PAGE_SIZE;
@@ -195,11 +195,11 @@ export const useSubmissions = () => {
 
   const openSubmissionDetail = (record: Submission) => {
     setCurrentSubmission(record);
-    setCodeModalVisible(true);
+    setCodeDrawerVisible(true);
   };
 
   const closeSubmissionDetail = () => {
-    setCodeModalVisible(false);
+    setCodeDrawerVisible(false);
     setCurrentSubmission(null);
   };
 
@@ -219,7 +219,7 @@ export const useSubmissions = () => {
     languageOptions,
     onlyMine,
     setOnlyMine,
-    codeModalVisible,
+    codeDrawerVisible,
     currentSubmission,
     handlePageChange,
     resetFilters,

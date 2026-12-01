@@ -188,8 +188,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         }}
       >
         <main
-          className="min-h-[calc(100vh-64px-80px)] min-w-0 overflow-x-hidden py-6"
-          style={{ paddingLeft: '4vw', paddingRight: '4vw' }}
+          className="min-h-[calc(100vh-64px-80px)] min-w-0 overflow-x-hidden py-3"
+          style={{ paddingLeft: '2vw', paddingRight: '2vw' }}
         >
           <div className="min-w-0 w-full max-w-full animate-fade-in overflow-x-hidden">
             {children}

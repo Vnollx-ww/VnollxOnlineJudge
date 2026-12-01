@@ -7,7 +7,7 @@ import SubmissionCodeBlock from '@/components/editor/submission-code-block';
 import MetricCard from '@/components/common/metric-card';
 import { JudgeStatusBadge, LanguageBadge } from '@/components/common/status-badge';
 import { formatDateTime } from '@/utils/date';
-import { Button, Switch, Table, Modal, EmptyState } from '@/components';
+import { Button, Switch, Table, Drawer, EmptyState } from '@/components';
 import { useSubmissions, type Submission } from '@/hooks/submission/useSubmissions';
 
 const Submissions: React.FC = () => {
@@ -27,7 +27,7 @@ const Submissions: React.FC = () => {
     languageOptions,
     onlyMine,
     setOnlyMine,
-    codeModalVisible,
+    codeDrawerVisible,
     currentSubmission,
     handlePageChange,
     resetFilters,
@@ -192,14 +192,13 @@ const Submissions: React.FC = () => {
           />
         </PageSurface>
 
-        {/* 详情与代码模态框 */}
-        <Modal
-            title={`提交详情 #${currentSubmission?.id}`}
-            open={codeModalVisible}
-            onCancel={closeSubmissionDetail}
-            footer={null}
-            width={960}
-            centered
+        {/* 详情与代码抽屉 */}
+        <Drawer
+            title={`提交详情 #${currentSubmission?.id ?? ''}`}
+            placement="right"
+            width={Math.min(760, typeof window !== 'undefined' ? window.innerWidth : 760)}
+            open={codeDrawerVisible}
+            onClose={closeSubmissionDetail}
         >
           <div className="space-y-5">
             {currentSubmission && (
@@ -236,7 +235,7 @@ const Submissions: React.FC = () => {
                 <div className="gemini-divider" style={{ margin: 0 }} />
 
                 {/* 指标卡片 */}
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <MetricCard
                       icon={<Clock className="w-4 h-4" />}
                       label="运行时间"
@@ -286,7 +285,7 @@ const Submissions: React.FC = () => {
                 maxHeight="50vh"
             />
           </div>
-        </Modal>
+        </Drawer>
       </div>
   );
 };

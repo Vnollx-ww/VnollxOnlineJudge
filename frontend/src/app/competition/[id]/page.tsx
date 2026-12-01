@@ -141,8 +141,8 @@ const CompetitionDetail: React.FC = () => {
 
   return (
     <div
-      className="flex w-full min-h-[calc(100vh-48px)] flex-col"
-      style={{ backgroundColor: 'transparent', minHeight: 'calc(100vh - 48px)' }}
+      className="flex w-full min-h-[calc(100vh-1.5rem)] flex-col"
+      style={{ backgroundColor: 'transparent', minHeight: 'calc(100vh - 1.5rem)' }}
     >
       <div className="flex w-full flex-1 flex-col">
         {/* 比赛基本信息 - Gemini 风格 */}

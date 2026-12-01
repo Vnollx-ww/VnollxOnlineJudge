@@ -44,7 +44,7 @@ const UserProfile: React.FC = () => {
       : 0;
 
   return (
-    <div className="flex min-h-[calc(100vh-3rem)] w-full flex-col p-6" style={{ backgroundColor: 'var(--gemini-bg)' }}>
+    <div className="flex min-h-[calc(100vh-1.5rem)] w-full flex-col p-6" style={{ backgroundColor: 'var(--gemini-bg)' }}>
       <div className="flex w-full flex-1 flex-col space-y-6">
         {/* 用户信息卡片 - Gemini 风格 */}
         <div className="gemini-card">

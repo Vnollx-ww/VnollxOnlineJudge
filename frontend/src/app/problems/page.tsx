@@ -125,7 +125,7 @@ const Problems: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <PageSurface title="题目列表">
+      <PageSurface title="题目列表" className="max-h-[calc(100vh-1.5rem)] overflow-hidden">
         {/* 搜索栏 - Gemini 风格 */}
         <div className="flex flex-row items-center gap-3 mb-6">
           <Input
@@ -139,6 +139,7 @@ const Problems: React.FC = () => {
             options={tags}
             value={selectedTags}
             onChange={handleTagChange}
+            size="large"
           />
           <Button onClick={resetFilters}>
             重置

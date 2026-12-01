@@ -32,7 +32,7 @@ export type PageSurfaceProps = {
  * 统一的"Gemini 风格页面外壳"。
  *
  * 取代各页面里重复的：
- *   <div className="flex min-h-[calc(100vh-3rem)] flex-col rounded-3xl p-6"
+ *   <div className="flex min-h-[calc(100vh-1.5rem)] flex-col rounded-3xl p-6"
  *        style={{ backgroundColor: 'var(--gemini-surface)', boxShadow: 'var(--shadow-gemini)' }}>
  *     <h1 className="text-2xl font-semibold mb-6" style={{ color: 'var(--gemini-text-primary)' }}>...</h1>
  *     ...
@@ -55,7 +55,7 @@ export default function PageSurface({
   const containerClass = [
     'flex flex-col rounded-3xl',
     isCard ? 'overflow-hidden' : 'p-6',
-    enableFullHeight ? 'min-h-[calc(100vh-3rem)]' : '',
+    enableFullHeight ? 'min-h-[calc(100vh-1.5rem)]' : '',
     className,
   ].filter(Boolean).join(' ');
 

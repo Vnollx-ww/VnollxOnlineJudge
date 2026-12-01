@@ -25,7 +25,7 @@ const SolutionPublishPage: React.FC = () => {
   } = useSolutionPublish();
 
   return (
-    <div className="flex min-h-[calc(100vh-3rem)] w-full flex-col">
+    <div className="flex min-h-[calc(100vh-1.5rem)] w-full flex-col">
       <div className="flex min-h-0 w-full flex-1 flex-col gap-6">
         {/* Info Card - Gemini 风格 */}
         <div className="gemini-card">

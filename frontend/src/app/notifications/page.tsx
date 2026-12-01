@@ -65,7 +65,7 @@ const Notifications: React.FC = () => {
   return (
     <div className="min-h-full w-full p-6" style={{ backgroundColor: 'var(--gemini-bg)' }}>
       <div className="w-full">
-        <div className="gemini-card flex min-h-[calc(100vh-6rem)] flex-col">
+        <div className="gemini-card flex min-h-[calc(100vh-4.5rem)] flex-col">
           {/* Header - Gemini 风格 */}
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-4">
